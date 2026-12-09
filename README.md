@@ -4,16 +4,49 @@ Home Assistant üzerinde çalışma masası yüksekliğini kontrol etmek için i
 
 ## Geliştirme Süreci ve Seçenekler
 
-1. **HTML (iframe) Yöntemi:** 
+1. **HTML (iframe) Yöntemi:**
    İlk aşamada arayüz HTML olarak tasarlandı. Ancak bu yöntemde `entity` (varlık) isimlerinin doğrudan HTML dosyası içerisine sabit (hardcoded) olarak yazılması gerekiyor. Bu durum, ileride entity isimleri değiştiğinde arayüzün sessizce bozulmasına (hatanın fark edilmemesine) yol açabileceği için tercih edilmedi.
-2. **Custom Button Card Yöntemi:** 
-   İkinci alternatif olarak Claude yardımıyla tamamen `custom:button-card` tabanlı bir yapı oluşturuldu.
-3. **Özel JS Kartı (`custom:masa-kontrol-card` - Önerilen):** 
-   Son aşamada özel bir JavaScript kartı geliştirildi. Şu anda aktif olarak bu yöntem kullanılmaktadır. Hem HTML tasarımına çok yakın bir görsellik sunmakta hem de cihaz/varlık yönetimini çok daha sağlıklı hale getirmektedir.
+2. **Custom Button Card Yöntemi:**
+   İkinci alternatif olarak Claude yardımıyla tamamen `custom:button-card` tabanlı bir yapı oluşturuldu. Şablonların her dashboard'a Raw configuration editor üzerinden ayrıca eklenmesi gerektiği için bu yöntem de tercih edilmedi.
+3. **Özel JS Kartı (`custom:masa-kontrol-card` - Önerilen):**
+   Son aşamada özel bir JavaScript kartı geliştirildi. Şu anda aktif olarak bu yöntem kullanılmaktadır. Hem HTML tasarımına çok yakın bir görsellik sunmakta hem de cihaz/varlık yönetimini çok daha sağlıklı hale getirmektedir. Kaynak bir kez eklenir, ardından her dashboard'da ve popup'ta kullanılabilir.
+
+---
+
+## Gereksinimler
+
+- Home Assistant (frontend'de `hass.entities` kayıt defteri bilgisi gerekir; güncel sürümlerde mevcuttur).
+- Masa kontrolcüsü: ESPHome ile HA'ya eklenmiş ESP32 cihazı (masa yüksekliği, koltuk mesafesi, hafıza ve hareket butonları, teşhis sensörleri).
+- Popup olarak açmak için: [browser_mod](https://github.com/thomasloven/hass-browser_mod) (popup stilleri için 2.6+; HA 2026.3 için 2.8.0).
+- Popup'ı tetikleyen dış kart için (resim üzerinde konumlanan küçük gösterge): [custom:button-card](https://github.com/custom-cards/button-card) (HACS).
+
+---
+
+## Kurulum
+
+1. `masa-kontrol-card.js` dosyasını HA'daki `www` altına kopyala, ör.:
+   `/config/www/community/masa-kontrol-card/masa-kontrol-card.js`
+2. **Ayarlar → Kontrol Panelleri → ⋮ → Kaynaklar** (Resources) bölümüne ekle (Gelişmiş mod açık olmalı):
+   - URL: `/local/community/masa-kontrol-card/masa-kontrol-card.js?v=1`
+   - Tür: **JavaScript modülü**
+3. Tarayıcıda sayfayı sert yenile (Ctrl+F5).
+4. Dosyayı güncellediğinde adresteki `?v=` numarasını artır ve tekrar sert yenile (mobil uygulamada uygulama önbelleğini temizlemek gerekebilir).
+
+Bu kurulum **bir kez** yapılır; kart her dashboard'da ve popup'ta ek şablon eklemeden kullanılabilir.
+
+> Not: `/config/www/` altındaki dosyalar HA'ya erişebilen herkese kimlik doğrulaması olmadan sunulur (`/local/...`). Bu klasöre asla token, parola ya da `secrets.yaml` koyma.
 
 ---
 
 ## Kullanım Örnekleri
+
+### 0. Normal Dashboard Kartı Olarak (En Basit)
+
+```yaml
+type: custom:masa-kontrol-card
+```
+
+Kart ilk açılışta masa yüksekliği sensörünün bağlı olduğu cihazı kendisi bulur ve diğer entity'leri o cihazdan eşleştirir. Ayar gerekmez. Cihazı elle seçmek için kartı düzenleme ekranında cihaz seçiciyi kullan ya da YAML'a `device:` ekle.
 
 ### 1. Özel JS Kartı ile Popup Olarak Açma (Güncel & Önerilen)
 
@@ -47,7 +80,7 @@ tap_action:
             }
       content:
         type: custom:masa-kontrol-card
-        device: a134ad63c5ed529fdbc0110e3f280c1b
+        # device: <cihaz_id>   # isteğe bağlı; verilmezse otomatik bulunur
 style:
   left: 18.2%
   top: 95.3%
@@ -99,6 +132,8 @@ state_display: |
     return isNaN(s) ? entity.state : s.toFixed(1);
   ]]]
 ```
+
+`content` içinde `[[[ ]]]` şablonu olmadığı için eski yöntemdeki gibi parantez çoğaltmaya gerek yoktur.
 
 ---
 
@@ -177,3 +212,91 @@ state_display: |
     return isNaN(s) ? entity.state : s.toFixed(1);
   ]]]
 ```
+
+---
+
+## Yapılandırma Seçenekleri (`custom:masa-kontrol-card`)
+
+| Seçenek | Varsayılan | Açıklama |
+|---|---|---|
+| `device` | otomatik | Masa kontrolcüsünün HA cihaz kimliği. Verilmezse masa yüksekliği sensörünün cihazı bulunur. |
+| `entities` | yok | Entity'leri tek tek elle eşleştirir (aşağıdaki tabloya bak). En yüksek önceliklidir. |
+| `entity_prefix` | yok | Eski davranış: `<alan>.<ön ek><son ek>` biçiminde entity adı üretir. Verilirse otomatik cihaz bulma devre dışı kalır. |
+| `title` | `Çalışma Masası` | Kart başlığı. |
+| `min_height` | `30` | Bu değerin altındaki masa yüksekliği okumaları geçici hata sayılır ve yok sayılır (son geçerli değer korunur). |
+| `min_distance` | `1` | Bu değerin altındaki koltuk mesafesi okumaları geçici hata sayılır ve yok sayılır. |
+
+Örnek:
+
+```yaml
+type: custom:masa-kontrol-card
+title: Çalışma Masası
+min_height: 30
+min_distance: 1
+entities:
+  chair: sensor.ozel_koltuk_mesafesi
+  m2: button.masa_hafiza_2
+```
+
+### Entity Eşleştirme Önceliği
+
+1. `entities:` ile (veya kart editöründen) elle seçilen entity'ler.
+2. `device` (verilmediyse yükseklik sensörünün cihazı): cihazın entity'leri, entity adının **son ekine** göre otomatik bulunur. Cihaz adı değişip HA entity ön eklerini yeniden adlandırsa da kart çalışmaya devam eder.
+3. `entity_prefix` ve varsayılan son ek (eski davranış).
+
+### Entity Anahtarları
+
+| Anahtar | Alan | Varsayılan son ek |
+|---|---|---|
+| `height` | sensor | `masa_yuksekligi` |
+| `chair` | sensor | `koltuk_mesafesi` |
+| `temp` | sensor | `esp32_cip_sicakligi` |
+| `ip` | sensor | `ip_adresi` |
+| `target` | number | `hedef_yukseklik` |
+| `restart` | button | `esp32_yi_yeniden_baslat` |
+| `conn` | binary_sensor | `baglanti_durumu` |
+| `up` / `down` / `stop` | button | `masa_yukari_3_sn` / `masa_asagi_3_sn` / `masa_dur` |
+| `m1` … `m4` | button | `hafiza_1` … `hafiza_4` |
+| `diag_1` … `diag_8` | sensor | `calisma_suresi`, `esp32_bos_heap`, `esp32_cpu_frekansi`, `esp32_dongu_suresi`, `esp32_en_buyuk_bos_blok`, `esp32_ram_kullanimi`, `son_yeniden_baslatma_nedeni`, `wi_fi_sinyali` |
+
+Bir entity'nin sonundaki adı tek başına değişirse (ör. `hafiza_1` → `memory_1`) otomatik bulma onu bulamaz; kart editöründen o entity'yi seçmek yeterlidir.
+
+---
+
+## Davranış Notları
+
+- **Tıklamalar:** MASA ve KOLTUK değerleri kendi entity'lerinin geçmişini açar. Masa resmi tıklanmaz. Hafıza, yukarı/aşağı ve DUR butonları `button.press` çağırır. Restart onay sorar.
+- **Eksik entity uyarısı:** Bulunamayan entity olursa kartın üstünde "N entity bulunamadı" uyarısı ve ilk eksik entity'nin adı gösterilir. Değerler sessizce `--.-` kalmaz.
+- **Geçici 0 okumaları:** Masa hareket ederken sensör anlık `0` gönderebilir. Kart bunu yok sayar ve son geçerli değeri tutar (`min_height`, `min_distance`). İstersen ESPHome tarafında sensörün `filters` bölümüne `- filter_out: 0` da ekleyebilirsin.
+- **Tema:** Tasarım açık temaya göre sabittir; koyu temada kendi renkleriyle görünür.
+
+---
+
+## Sorun Giderme
+
+| Belirti | Çözüm |
+|---|---|
+| Kart seçicide "Masa Kontrol Kartı" yok / "Custom element doesn't exist" | Kaynak eklenmemiş ya da yolu yanlış. Kaynaklar'daki adresi kontrol et, sert yenile, tarayıcı konsolunda (F12) yükleme hatasına bak. |
+| Güncelleme görünmüyor | `?v=` numarasını artır, sert yenile; mobil uygulamada önbelleği temizle. |
+| Üstte "entity bulunamadı" uyarısı | Cihaz seç ya da entity'leri kart editöründen elle eşleştir. |
+| Değerler `--.-` ya da donmuş | Cihaz çevrimdışı olabilir (kartta "Yeniden bağlanılıyor..." yazar). Teşhis bölümündeki "Son Yeniden Başlatma Nedeni", "ESP32 Boş Heap" ve ESPHome günlüklerine bak. |
+| Popup'ta görünüm bozuk | browser_mod sürümünü kontrol et (popup stilleri 2.6+). |
+
+---
+
+## Güvenlik ve Paylaşım Notları
+
+- Kart ve HTML dosyaları tarayıcıda çalışan arayüz kodudur; içlerinde token, parola ya da API anahtarı yoktur ve HA'ya kendi başlarına erişim vermezler. Yalnızca açık HA oturumunun içinden çalışırlar.
+- `/config/www/` altındaki dosyalar kimlik doğrulaması olmadan sunulur. Bu klasöre gizli bilgi koyma.
+- Repoya ESPHome dosyalarını eklersen `secrets.yaml`'ı (Wi-Fi parolası, API anahtarı, OTA parolası) hiçbir zaman ekleme.
+- Paylaşmadan önce: `grep -RniE "eyJ|token|password|secret|api[_-]?key|192\.168" .` ile tarama yap; geçmişte token commit edildiyse silmek yetmez, HA'dan iptal edip yenisini üret.
+- Örneklerdeki entity adları (`mehmet_oda_desk_height_adjuster_...`) kendi cihazına aittir; paylaşırken genel adlarla değiştirebilirsin.
+
+---
+
+## Dosyalar
+
+| Dosya | Açıklama |
+|---|---|
+| `masa-kontrol-card.js` | Bağımsız özel kart (button-card gerektirmez) ve kart editörü |
+| `masa.html` | Eski HTML (iframe) yöntemi |
