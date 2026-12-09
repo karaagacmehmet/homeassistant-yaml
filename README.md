@@ -1,12 +1,13 @@
-# Home Assistant Özel Kartları: Masa Kontrol, UPS, Fotoğraf Çerçevesi
+# Home Assistant Özel Kartları: Masa Kontrol, UPS, Fotoğraf Çerçevesi, Akıllı Priz
 
-Bu depoda üç bağımsız özel kart bulunur. Hepsi aynı mantıkla çalışır: JS dosyası bir kez Kaynaklar'a eklenir, sonra her dashboard'da ve popup'ta kullanılabilir. Entity adları kodun içinde tutulmaz, kart ayarlarından (ya da kart editöründen) belirlenir.
+Bu depoda dört bağımsız özel kart bulunur. Hepsi aynı mantıkla çalışır: JS dosyası bir kez Kaynaklar'a eklenir, sonra her dashboard'da ve popup'ta kullanılabilir. Entity adları kodun içinde tutulmaz, kart ayarlarından (ya da kart editöründen) belirlenir.
 
 | Kart | Ne yapar | Bölüm |
 |---|---|---|
 | `custom:masa-kontrol-card` | ESP32 masa yüksekliği kontrolü ve teşhis | aşağıda (ana bölüm) |
 | `custom:ups-card` | UPS görseli, kilitli priz kontrolü, güç ve sıcaklık | [UPS Kartı](#ups-kartı-customups-card) |
 | `custom:picture-frame-card` | ESP32 fotoğraf çerçevesi yönetimi | [Fotoğraf Çerçevesi Kartı](#fotoğraf-çerçevesi-kartı-custompicture-frame-card) |
+| `custom:power-strip-card` | 4 prizli + USB'li akıllı uzatma: priz başına anahtar, takılı cihaz çizimi, mavi LED | [Akıllı Priz Kartı](#akıllı-priz-kartı-custompower-strip-card) |
 
 ---
 
@@ -373,6 +374,30 @@ mode: auto            # auto | direct | ha
 
 ---
 
+## Akıllı Priz Kartı (`custom:power-strip-card`)
+
+4 prizli ve USB'li (tek anahtarlı) Tuya/Wi-Fi akıllı uzatmanın çizimi. Her prizin anahtarı ve prize takılı cihazın çizimi ayrı seçilir; anahtar açıkken prizin altındaki düğmenin ışığı mavi yanar.
+
+Kurulum: `power-strip-card.js` dosyasını `/config/www/community/power-strip-card/` içine koy, Kaynaklar'a `/local/community/power-strip-card/power-strip-card.js` (JavaScript Module) olarak ekle. Normal kart ya da browser_mod popup olarak kullanılabilir; örnek: `power-strip-kart.yaml`.
+
+| Seçenek | Açıklama |
+|---|---|
+| `sockets` | Soldan sağa 4 priz. Her biri: `entity` (switch/light/input_boolean), `object` (takılı cihaz çizimi), `label` (etiket). |
+| `usb` | USB grubu: `entity`, `object`, `label`. USB portları tek anahtarla çalışır. |
+| `power` | Toplam güç sensörü (W ya da kW). Verilirse "Toplam Güç" kutusu görünür; dokununca HA'nın geçmiş penceresi açılır. |
+| `energy` | İsteğe bağlı günlük kWh sensörü. Boşsa bugünkü değer güç geçmişinden hesaplanır (yaklaşık, 5 dakikada bir yenilenir). |
+| `master_entity` | İsteğe bağlı ana düğme entity'si. Boşsa ana düğme seçili tüm anahtarları toplu açar/kapatır (herhangi biri açıksa kapatır). |
+| `mirror` | `true` (varsayılan): ana düğme solda, USB sağda. `false`: USB solda, ana düğme sağda. Düğmeler her iki durumda altta kalır. |
+| `title`, `brand` | Başlık ve şerit üzerindeki küçük yazı (ikisi de isteğe bağlı). |
+
+Dokunma: prize/düğmeye dokunmak anahtarı doğrudan açar/kapatır; prizin üstündeki cihaz çizimine dokunmak HA'nın kendi more-info penceresini açar. Kullanılamayan (unavailable) priz soluk görünür ve dokunulamaz.
+
+`object` değerleri: `none`, `monitor`, `desk`, `gan`, `gan_laptop`, `usb_adapter`, `usb_adapter_lamp`, `phone_charger`, `phone`, `usb_lamp`, `lamp`, `laptop`, `tv`, `router`, `printer`, `speaker`, `fan`, `heater`, `kettle`, `coffee`, `nas`, `raspberry`, `generic`. Adaptör tipleri prize takılı, diğerleri kabloyla çizilir; açıkken ekranlar ışır, lamba yanar, vantilatör döner.
+
+> Tuya uygulamasındaki "toptan güç kes" düğmesi HA'da entity olarak çıkmıyorsa `master_entity` boş bırakılır; kart seçili anahtarları toplu kapatarak aynı işi görür.
+
+---
+
 ## Güvenlik ve Paylaşım Notları
 
 - Kart ve HTML dosyaları tarayıcıda çalışan arayüz kodudur; içlerinde token, parola ya da API anahtarı yoktur ve HA'ya kendi başlarına erişim vermezler. Yalnızca açık HA oturumunun içinden çalışırlar.
@@ -394,4 +419,6 @@ mode: auto            # auto | direct | ha
 | `ups-kart.yaml` | UPS kartı örneği (normal kart ve popup) |
 | `picture-frame-card.js` | Fotoğraf çerçevesi kartı ve editörü |
 | `picture-frame-kart.yaml` | Fotoğraf çerçevesi kartı örneği |
+| `power-strip-card.js` | Akıllı priz kartı ve editörü |
+| `power-strip-kart.yaml` | Akıllı priz kartı örneği |
 | `ups.html`, `picture_frame.html` | Eski HTML sayfaları (kartlarla değiştirildi) |
