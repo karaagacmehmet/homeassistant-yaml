@@ -1,4 +1,17 @@
-# Masa Kontrol Entegrasyonu ve Kart Seçenekleri
+# Home Assistant Özel Kartları: Masa Kontrol, UPS, Fotoğraf Çerçevesi
+
+Bu depoda üç bağımsız özel kart bulunur. Hepsi aynı mantıkla çalışır: JS dosyası bir kez Kaynaklar'a eklenir, sonra her dashboard'da ve popup'ta kullanılabilir. Entity adları kodun içinde tutulmaz, kart ayarlarından (ya da kart editöründen) belirlenir.
+
+| Kart | Ne yapar | Bölüm |
+|---|---|---|
+| `custom:masa-kontrol-card` | ESP32 masa yüksekliği kontrolü ve teşhis | aşağıda (ana bölüm) |
+| `custom:ups-card` | UPS görseli, kilitli priz kontrolü, güç ve sıcaklık | [UPS Kartı](#ups-kartı-customups-card) |
+| `custom:picture-frame-card` | ESP32 fotoğraf çerçevesi yönetimi | [Fotoğraf Çerçevesi Kartı](#fotoğraf-çerçevesi-kartı-custompicture-frame-card) |
+
+---
+
+# Masa Kontrol Kartı
+
 
 Home Assistant üzerinde çalışma masası yüksekliğini kontrol etmek için izlenebilecek **3 farklı yöntem** bulunmaktadır:
 
@@ -286,13 +299,88 @@ Bir entity'nin sonundaki adı tek başına değişirse (ör. `hafiza_1` → `mem
 
 ---
 
+## UPS Kartı (`custom:ups-card`)
+
+UPS gövdesi üzerinde priz (açık/kapalı, kilitli kontrol), anlık güç ve sıcaklık gösteren kart. Gövdedeki yazı `brand` ile değiştirilebilir (varsayılan: `UPS`).
+
+**Kurulum:** `ups-card.js` dosyasını `/config/www/community/ups-card/` altına koy, Kaynaklar'a `/local/community/ups-card/ups-card.js?v=1` adresini JavaScript modülü olarak ekle.
+
+```yaml
+type: custom:ups-card
+entities:
+  switch: switch.rpi_priz                      # priz (aç/kapat)
+  power: sensor.rpi_priz_sonoff_power          # anlık güç (W veya kW)
+  temp: sensor.socket_thermostat_temperature   # sıcaklık
+# brand: UPS
+# plug_name: RASPBERRY PI
+# title: ""
+# device: <priz cihazı>        # anahtar ve güç sensörü cihazdan otomatik bulunur
+# temp_device: <sıcaklık cihazı>
+```
+
+| Seçenek | Açıklama |
+|---|---|
+| `entities.switch` / `power` / `temp` | Priz anahtarı, güç ve sıcaklık sensörleri |
+| `device` | Priz cihazı; `switch` ve `power` boşsa buradan bulunur |
+| `temp_device` | Sıcaklık cihazı; `temp` boşsa buradan bulunur |
+| `brand` | UPS gövdesindeki yazı (varsayılan `UPS`) |
+| `plug_name` | Priz kutusundaki etiket (varsayılan `RASPBERRY PI`) |
+| `title` | Kartın üstünde başlık (boşsa gösterilmez) |
+
+**Davranış:**
+- Prize dokununca kontrol balonu açılır. Açıp kapatmak için önce kilit simgesine bas (6 saniye açık kalır); bu yanlışlıkla kapatmayı önler.
+- Güç ve sıcaklık kutularına dokununca HA'nın kendi more-info penceresi açılır. Android uygulamasında popup içinden açılan more-info penceresi geri tuşunu bozabilir (yukarıdaki not).
+- Seçilmemiş ya da bulunamayan entity için kartın üstünde uyarı çıkar. Priz kullanılamıyorsa "Bağlantı yok" yazar ve düğme pasif olur.
+- Popup olarak açmak için `browser_mod.popup` içeriğine `type: custom:ups-card` yaz (örnek: `ups-kart.yaml`).
+
+---
+
+## Fotoğraf Çerçevesi Kartı (`custom:picture-frame-card`)
+
+ESP32 fotoğraf çerçevesini yönetir: fotoğraf yükleme (kırpma, yakınlaştırma, renk ayarı), sıralama, silme, çerçevedeki kontrol kartlarını düzenleme, sistem durumu ve radar haritası arka planı. Eski `picture_frame.html` sayfasının kart hâlidir; özellikler aynıdır.
+
+**Kurulum:** `picture-frame-card.js` dosyasını `/config/www/community/picture-frame-card/` altına koy, Kaynaklar'a `/local/community/picture-frame-card/picture-frame-card.js?v=1` adresini JavaScript modülü olarak ekle. Geniş bir alan gerektiği için tek başına bir görünümde kullanmak en rahatıdır.
+
+```yaml
+type: custom:picture-frame-card
+frame_url: http://192.168.1.41:8080
+mode: auto            # auto | direct | ha
+# device: <çerçeve cihazı>
+# entities:
+#   cpu: sensor.cerceve_cpu_kullanimi
+# shell_prefix: picture_frame_
+# media_folder: picture_frame
+```
+
+| Seçenek | Açıklama |
+|---|---|
+| `frame_url` | Çerçevenin ev ağındaki adresi (doğrudan bağlantı için) |
+| `mode` | `auto` (varsayılan), `direct` (yalnızca ev ağı), `ha` (HA `shell_command` üzerinden, uzaktan) |
+| `device` | Çerçeve cihazı; Sistem sekmesindeki varlıklar yalnızca bu cihazdan aranır |
+| `entities` | Sistem varlıklarını tek tek eşleştirme (`cpu`, `ram`, `psram`, `sdfree`, `sdtot`, `period`, `bright`, `restart`, `screen`, `defscr`, `delcur`, `batt`, `battv`, `temp`) |
+| `shell_prefix` | `shell_command` adlarının ön eki (varsayılan `picture_frame_`) |
+| `media_folder` | HA medya klasörü adı (varsayılan `picture_frame`) |
+
+**Bağlantı modları:**
+- `auto`: HA'ya https ile bağlanılıyorsa (genelde dışarıdan) ya da çerçeveye ulaşılamıyorsa HA üzerinden çalışır. Evde http ile açılıp çerçeve erişilebiliyorsa doğrudan bağlanır. Böylece evde ve dışarıda aynı kart kullanılır.
+- `direct`: doğrudan çerçeveye; yalnızca ev ağında çalışır. HA https ise tarayıcı bu bağlantıyı engeller.
+- `ha`: HA'daki `shell_command` tanımları üzerinden; ev dışında da çalışır.
+- Kartın altındaki "Çerçeve bağlantısı" kutusundan adres ve mod o tarayıcıya özel değiştirilebilir.
+
+**Gereksinimler:** HA tarafında `picture_frame_api_photos`, `picture_frame_api_photo`, `picture_frame_api_config_get`, `picture_frame_api_config_set`, `picture_frame_api_delete`, `picture_frame_api_order_set`, `picture_frame_esp_yukle`, `picture_frame_esp_yukle_ad` adlı `shell_command` tanımları (ön eki `shell_prefix` ile değiştirebilirsin) ve `/media/picture_frame` klasörü olmalı. Bunlar eski sayfayla aynıdır; kart yalnızca adlarını ayarlanabilir yapar.
+
+**Sistem sekmesi uyarısı:** Varlıklar varsayılan olarak "<cihaz adı> CPU Kullanımı" gibi görünen adlarla bulunur. İki cihazda aynı adlı varlık varsa yanlış cihazdan değer gelebilir; bu durumda `device` seç ya da `entities` ile eşleştir.
+
+---
+
 ## Güvenlik ve Paylaşım Notları
 
 - Kart ve HTML dosyaları tarayıcıda çalışan arayüz kodudur; içlerinde token, parola ya da API anahtarı yoktur ve HA'ya kendi başlarına erişim vermezler. Yalnızca açık HA oturumunun içinden çalışırlar.
 - `/config/www/` altındaki dosyalar kimlik doğrulaması olmadan sunulur. Bu klasöre gizli bilgi koyma.
 - Repoya ESPHome dosyalarını eklersen `secrets.yaml`'ı (Wi-Fi parolası, API anahtarı, OTA parolası) hiçbir zaman ekleme.
 - Paylaşmadan önce: `grep -RniE "eyJ|token|password|secret|api[_-]?key|192\.168" .` ile tarama yap; geçmişte token commit edildiyse silmek yetmez, HA'dan iptal edip yenisini üret.
-- Örneklerdeki entity adları (`mehmet_oda_desk_height_adjuster_...`) kendi cihazına aittir; paylaşırken genel adlarla değiştirebilirsin.
+- Örneklerdeki entity adları (`mehmet_oda_desk_height_adjuster_...`, `switch.rpi_priz` vb.) ve çerçeve adresi (`192.168.1.41`) kendi cihazlarına aittir; paylaşırken genel adlarla değiştirebilirsin.
+- `picture-frame-card` fotoğraf silme, çerçeve ayarını değiştirme ve yeniden başlatma gibi işlemler yapar; yalnızca yetkili HA kullanıcılarının göreceği bir görünümde kullan.
 
 ---
 
@@ -302,3 +390,8 @@ Bir entity'nin sonundaki adı tek başına değişirse (ör. `hafiza_1` → `mem
 |---|---|
 | `masa-kontrol-card.js` | Bağımsız özel kart (button-card gerektirmez) ve kart editörü |
 | `masa.html` | Eski HTML (iframe) yöntemi |
+| `ups-card.js` | UPS kartı ve editörü |
+| `ups-kart.yaml` | UPS kartı örneği (normal kart ve popup) |
+| `picture-frame-card.js` | Fotoğraf çerçevesi kartı ve editörü |
+| `picture-frame-kart.yaml` | Fotoğraf çerçevesi kartı örneği |
+| `ups.html`, `picture_frame.html` | Eski HTML sayfaları (kartlarla değiştirildi) |
