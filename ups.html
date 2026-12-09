@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Schneider UPS Kontrol</title>
+  <style>
+    :root {
+      --bg-page: #f4f6f9;
+      --bg-card: #ffffff;
+      --border-card: #e2e8f0;
+      --text-main: #0f172a;
+      --text-sub: #64748b;
+      --green: #059669;
+      --green-soft: #d1fae5;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
+      --blue: #0284c7;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      padding: 10px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 540px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+      position: relative;
+    }
+
+    /* Sağ üst minimal bağlantı noktası */
+    .conn-pill {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-sub);
+      background: #f8fafc;
+      border: 1px solid var(--border-card);
+      padding: 3px 9px;
+      border-radius: 999px;
+      z-index: 5;
+    }
+
+    .conn-dot {
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    .conn-dot.demo { background: var(--amber); }
+    .conn-dot.error { background: var(--red); }
+
+    /* Sahne Alanı */
+    .stage {
+      position: relative;
+      width: 100%;
+    }
+
+    .ups-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+
+    /* Sonoff S60 Tıklanabilir/Hover Alanı */
+    .s60-hotspot {
+      cursor: pointer;
+    }
+
+    .s60-hotspot:hover .s60-body {
+      filter: brightness(1.06);
+    }
+
+    /* Tıklanabilir Metrik Kutuları (HA History Açar) */
+    .metric-clickable {
+      cursor: pointer;
+    }
+
+    .metric-clickable:hover .metric-box-bg {
+      stroke: #0284c7;
+      fill: #f1f5f9;
+    }
+
+    /* Güç kablosu akış animasyonu */
+    .power-flow {
+      stroke-dasharray: 5 5;
+      opacity: 0.25;
+    }
+
+    .rpi-on .power-flow {
+      opacity: 1;
+      animation: flowDash 0.85s linear infinite;
+    }
+
+    @keyframes flowDash {
+      to { stroke-dashoffset: -10; }
+    }
+
+    /* Priz Üzerine Gelince Açılan Kontrol Balonu (2. Priz Hizası) */
+    .plug-popover {
+      position: absolute;
+      top: 33%;
+      right: 3%;
+      width: 218px;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(8px);
+      border: 1.5px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+      z-index: 10;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-4px) scale(0.97);
+      transition: all 0.16s ease;
+    }
+
+    .plug-popover.open {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0) scale(1);
+    }
+
+    .pop-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .pop-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .pop-status {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .pop-status.off {
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    .pop-watt {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 10px;
+    }
+
+    .pop-watt small {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+      margin-left: 2px;
+    }
+
+    .pop-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-lock {
+      height: 36px;
+      width: 38px;
+      border-radius: 9px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: var(--text-sub);
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .btn-lock:hover {
+      background: #eef2f6;
+      color: var(--text-main);
+    }
+
+    .btn-lock.unlocked {
+      background: var(--amber-soft);
+      border-color: #fbbf24;
+      color: var(--amber);
+    }
+
+    .btn-switch {
+      flex: 1;
+      height: 36px;
+      border-radius: 9px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-switch:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      background: #f1f5f9;
+    }
+
+    .btn-switch.on {
+      background: var(--green);
+      border-color: var(--green);
+      color: #ffffff;
+    }
+
+    .btn-switch.on:hover:not(:disabled) {
+      background: #047857;
+    }
+
+    .btn-switch.off-ready:not(:disabled) {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+
+    .btn-switch.pending {
+      opacity: 0.6;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="cardRoot">
+    <!-- Bağlantı Durumu -->
+    <div class="conn-pill">
+      <span class="conn-dot" id="connDot"></span>
+      <span id="connText">Bağlanıyor</span>
+    </div>
+
+    <div class="stage" id="stageArea">
+      <!-- DİKEY SCHNEIDER ELECTRIC UPS VE ÜZERİNDEKİ DONANIMLAR -->
+      <svg class="ups-svg" viewBox="0 0 500 540" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <!-- Sonoff S60 Gerçekçi Önden Görünüm Gradyanları -->
+          <linearGradient id="s60OuterRim" x1="15%" y1="10%" x2="85%" y2="90%">
+            <stop offset="0%" stop-color="#878a8e"/>
+            <stop offset="50%" stop-color="#6e7175"/>
+            <stop offset="100%" stop-color="#535559"/>
+          </linearGradient>
+          <linearGradient id="s60InnerBevel" x1="15%" y1="10%" x2="85%" y2="90%">
+            <stop offset="0%" stop-color="#55575b"/>
+            <stop offset="100%" stop-color="#7c7f84"/>
+          </linearGradient>
+          <linearGradient id="s60CavityBg" x1="20%" y1="15%" x2="80%" y2="85%">
+            <stop offset="0%" stop-color="#4e5054"/>
+            <stop offset="55%" stop-color="#5c5f63"/>
+            <stop offset="100%" stop-color="#686b70"/>
+          </linearGradient>
+          <linearGradient id="s60RibGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#7a7d82"/>
+            <stop offset="100%" stop-color="#585a5e"/>
+          </linearGradient>
+          <linearGradient id="s60MetalClip" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#94a3b8"/>
+            <stop offset="35%" stop-color="#f8fafc"/>
+            <stop offset="65%" stop-color="#cbd5e1"/>
+            <stop offset="100%" stop-color="#64748b"/>
+          </linearGradient>
+          <radialGradient id="s60CopperHole" cx="62%" cy="62%" r="60%">
+            <stop offset="0%" stop-color="#d47249"/>
+            <stop offset="65%" stop-color="#b45630"/>
+            <stop offset="100%" stop-color="#7c361a"/>
+          </radialGradient>
+        </defs>
+
+        <!-- Alt Kenardan Çıkan Şebeke Kablosu -->
+        <path d="M 248 518 L 248 530 C 248 534 250 537 254 539" stroke="#1e2229" stroke-width="7" stroke-linecap="round"/>
+
+        <!-- Ana Dikey UPS Kasası -->
+        <rect x="28" y="16" width="268" height="502" rx="18" fill="#2c313a" stroke="#181b20" stroke-width="2.2"/>
+
+        <!-- Sağ Yan Kenar Havalandırma Çentikleri -->
+        <g stroke="#181b20" stroke-width="2" stroke-linecap="round">
+          <line x1="288" y1="42" x2="292" y2="42"/><line x1="288" y1="54" x2="292" y2="54"/>
+          <line x1="288" y1="66" x2="292" y2="66"/><line x1="288" y1="78" x2="292" y2="78"/>
+          <line x1="288" y1="90" x2="292" y2="90"/><line x1="288" y1="102" x2="292" y2="102"/>
+          <line x1="288" y1="114" x2="292" y2="114"/><line x1="288" y1="126" x2="292" y2="126"/>
+          <line x1="288" y1="138" x2="292" y2="138"/><line x1="288" y1="150" x2="292" y2="150"/>
+          <line x1="288" y1="162" x2="292" y2="162"/><line x1="288" y1="174" x2="292" y2="174"/>
+          <line x1="288" y1="186" x2="292" y2="186"/><line x1="288" y1="198" x2="292" y2="198"/>
+          <line x1="288" y1="210" x2="292" y2="210"/><line x1="288" y1="222" x2="292" y2="222"/>
+          <line x1="288" y1="234" x2="292" y2="234"/><line x1="288" y1="246" x2="292" y2="246"/>
+          <line x1="288" y1="258" x2="292" y2="258"/><line x1="288" y1="270" x2="292" y2="270"/>
+          <line x1="288" y1="282" x2="292" y2="282"/><line x1="288" y1="294" x2="292" y2="294"/>
+          <line x1="288" y1="306" x2="292" y2="306"/><line x1="288" y1="318" x2="292" y2="318"/>
+          <line x1="288" y1="330" x2="292" y2="330"/><line x1="288" y1="342" x2="292" y2="342"/>
+          <line x1="288" y1="354" x2="292" y2="354"/><line x1="288" y1="366" x2="292" y2="366"/>
+          <line x1="288" y1="378" x2="292" y2="378"/><line x1="288" y1="390" x2="292" y2="390"/>
+          <line x1="288" y1="402" x2="292" y2="402"/><line x1="288" y1="414" x2="292" y2="414"/>
+          <line x1="288" y1="426" x2="292" y2="426"/><line x1="288" y1="438" x2="292" y2="438"/>
+          <line x1="288" y1="450" x2="292" y2="450"/><line x1="288" y1="462" x2="292" y2="462"/>
+          <line x1="288" y1="474" x2="292" y2="474"/><line x1="288" y1="486" x2="292" y2="486"/>
+        </g>
+
+        <!-- Dikey Gövde Kırılım Çizgisi -->
+        <line x1="158" y1="18" x2="158" y2="516" stroke="#1b1e25" stroke-width="2"/>
+        <line x1="160" y1="18" x2="160" y2="516" stroke="#393f4b" stroke-width="1"/>
+
+        <!-- SOL ÜST: SCHNEIDER ELECTRIC LOGOSU -->
+        <g transform="translate(46, 56)">
+          <text x="0" y="0" fill="#f8fafc" font-size="16.5" font-weight="800" letter-spacing="-0.3" font-family="sans-serif">Schneider</text>
+          <text x="20" y="15" fill="#e2e8f0" font-size="14" font-weight="600" letter-spacing="-0.2" font-family="sans-serif">Electric</text>
+          <circle cx="9.5" cy="11" r="5.5" stroke="#e2e8f0" stroke-width="1.5"/>
+          <path d="M6.5 11 L9.5 14 L13.5 8" stroke="#e2e8f0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+
+        <!-- SOL ALT: GİRİNTİLİ PANEL & HAVALANDIRMA IZGARASI -->
+        <rect x="44" y="152" width="96" height="334" rx="8" fill="#272b34" stroke="#1e222a" stroke-width="1.5"/>
+
+        <!-- Sol Alt Havalandırma Delikleri -->
+        <g transform="translate(56, 304)" fill="#15181e">
+          <rect x="0" y="0" width="5" height="14" rx="2"/><rect x="11" y="0" width="5" height="14" rx="2"/><rect x="22" y="0" width="5" height="14" rx="2"/><rect x="33" y="0" width="5" height="14" rx="2"/><rect x="44" y="0" width="5" height="14" rx="2"/><rect x="55" y="0" width="5" height="14" rx="2"/><rect x="66" y="0" width="5" height="14" rx="2"/>
+          <rect x="0" y="20" width="5" height="14" rx="2"/><rect x="11" y="20" width="5" height="14" rx="2"/><rect x="22" y="20" width="5" height="14" rx="2"/><rect x="33" y="20" width="5" height="14" rx="2"/><rect x="44" y="20" width="5" height="14" rx="2"/><rect x="55" y="20" width="5" height="14" rx="2"/><rect x="66" y="20" width="5" height="14" rx="2"/>
+          <rect x="0" y="40" width="5" height="14" rx="2"/><rect x="11" y="40" width="5" height="14" rx="2"/><rect x="22" y="40" width="5" height="14" rx="2"/><rect x="33" y="40" width="5" height="14" rx="2"/><rect x="44" y="40" width="5" height="14" rx="2"/><rect x="55" y="40" width="5" height="14" rx="2"/><rect x="66" y="40" width="5" height="14" rx="2"/>
+          <rect x="0" y="60" width="5" height="14" rx="2"/><rect x="11" y="60" width="5" height="14" rx="2"/><rect x="22" y="60" width="5" height="14" rx="2"/><rect x="33" y="60" width="5" height="14" rx="2"/><rect x="44" y="60" width="5" height="14" rx="2"/><rect x="55" y="60" width="5" height="14" rx="2"/><rect x="66" y="60" width="5" height="14" rx="2"/>
+          <rect x="0" y="80" width="5" height="14" rx="2"/><rect x="11" y="80" width="5" height="14" rx="2"/><rect x="22" y="80" width="5" height="14" rx="2"/><rect x="33" y="80" width="5" height="14" rx="2"/><rect x="44" y="80" width="5" height="14" rx="2"/><rect x="55" y="80" width="5" height="14" rx="2"/><rect x="66" y="80" width="5" height="14" rx="2"/>
+          <rect x="0" y="100" width="5" height="14" rx="2"/><rect x="11" y="100" width="5" height="14" rx="2"/><rect x="22" y="100" width="5" height="14" rx="2"/><rect x="33" y="100" width="5" height="14" rx="2"/><rect x="44" y="100" width="5" height="14" rx="2"/><rect x="55" y="100" width="5" height="14" rx="2"/><rect x="66" y="100" width="5" height="14" rx="2"/>
+          <rect x="0" y="120" width="5" height="14" rx="2"/><rect x="11" y="120" width="5" height="14" rx="2"/><rect x="22" y="120" width="5" height="14" rx="2"/><rect x="33" y="120" width="5" height="14" rx="2"/><rect x="44" y="120" width="5" height="14" rx="2"/><rect x="55" y="120" width="5" height="14" rx="2"/><rect x="66" y="120" width="5" height="14" rx="2"/>
+          <rect x="0" y="140" width="5" height="14" rx="2"/><rect x="11" y="140" width="5" height="14" rx="2"/><rect x="22" y="140" width="5" height="14" rx="2"/><rect x="33" y="140" width="5" height="14" rx="2"/><rect x="44" y="140" width="5" height="14" rx="2"/><rect x="55" y="140" width="5" height="14" rx="2"/><rect x="66" y="140" width="5" height="14" rx="2"/>
+        </g>
+
+        <!-- Izgara Üzerindeki Soğutma Fanı -->
+        <g transform="translate(92, 382)">
+          <circle r="30" fill="#1b1f26" stroke="#475569" stroke-width="1.8"/>
+          <circle r="24" fill="#13161c" stroke="#334155" stroke-width="1"/>
+          <path d="M0 0 C-4 -14, 4 -20, 8 -16 C11 -12, 6 -5, 0 0 Z" fill="#94a3b8"/>
+          <path d="M0 0 C14 -4, 20 4, 16 8 C12 11, 5 6, 0 0 Z" fill="#94a3b8"/>
+          <path d="M0 0 C4 14, -4 20, -8 16 C-11 12, -6 5, 0 0 Z" fill="#94a3b8"/>
+          <path d="M0 0 C-14 4, -20 -4, -16 -8 C-12 -11, -5 -6, 0 0 Z" fill="#94a3b8"/>
+          <circle r="5" fill="#e2e8f0"/>
+          <rect x="-20" y="-42" width="40" height="15" rx="4" fill="#0f172a" stroke="#475569" stroke-width="1"/>
+          <text x="0" y="-32" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="800" font-family="sans-serif">FAN</text>
+        </g>
+
+        <!-- SAĞ SÜTUN: 4'LÜ DİKEY PRİZ HAVUZU -->
+        <rect x="184" y="42" width="90" height="444" rx="10" fill="#21252c" stroke="#181b20" stroke-width="1.8"/>
+
+        <!-- PRİZ 1 (EN ÜST — Boş) -->
+        <g transform="translate(229, 92)">
+          <circle r="28" fill="#1b1e24" stroke="#14161b" stroke-width="1.6"/>
+          <circle cx="0" cy="-12" r="3.5" fill="#0f1115"/>
+          <circle cx="0" cy="12" r="3.5" fill="#0f1115"/>
+          <rect x="-20" y="-17" width="8" height="4" rx="1" transform="rotate(-35 -20 -17)" fill="#94a3b8"/>
+          <rect x="13" y="14" width="8" height="4" rx="1" transform="rotate(-35 13 14)" fill="#94a3b8"/>
+        </g>
+
+        <!-- PRİZ 2 (ÜSTTEN 2. PRİZ): SONOFF S60 GERÇEK ÖNDEN GÖRÜNÜM -->
+        <g id="s60Group" class="s60-hotspot" transform="translate(193, 172)">
+          <title>Sonoff S60 • Prizi açmak/kapatmak için üzerine gelin veya dokunun</title>
+          <!-- Dış Koyu Gri Gövde -->
+          <circle class="s60-body" cx="36" cy="36" r="35.5" fill="url(#s60OuterRim)" stroke="#3f4145" stroke-width="1"/>
+          <!-- Durum LED Çerçevesi -->
+          <circle id="s60LedRing" cx="36" cy="36" r="35" fill="none" stroke="#10b981" stroke-width="1.6" opacity="0.85"/>
+          <!-- İç Pahlı Çerçeve ve Oyuk Priz Yuvası -->
+          <circle cx="36" cy="36" r="29.4" fill="url(#s60InnerBevel)"/>
+          <circle cx="36" cy="36" r="27.2" fill="url(#s60CavityBg)" stroke="#434549" stroke-width="0.8"/>
+
+          <!-- Sol ve Sağ Yan Kılavuz Çıkıntıları -->
+          <path d="M 9.1 31.2 L 14.3 32.1 L 14.3 39.9 L 9.1 40.8 Z" fill="url(#s60RibGrad)" stroke="#484a4e" stroke-width="0.4"/>
+          <line x1="9.5" y1="31.5" x2="14.1" y2="32.3" stroke="#909398" stroke-width="0.6"/>
+          <path d="M 62.9 31.2 L 57.7 32.1 L 57.7 39.9 L 62.9 40.8 Z" fill="url(#s60RibGrad)" stroke="#484a4e" stroke-width="0.4"/>
+          <line x1="62.5" y1="31.5" x2="57.9" y2="32.3" stroke="#909398" stroke-width="0.6"/>
+
+          <!-- Üst ve Alt Metal Topraklama Tırnakları -->
+          <rect x="33.2" y="8.6" width="5.6" height="6.6" rx="1" fill="#18191b"/>
+          <rect x="34.1" y="9.8" width="3.8" height="5.1" rx="0.8" fill="url(#s60MetalClip)"/>
+          <rect x="34.6" y="11.1" width="2.8" height="2.2" rx="0.4" fill="#ffffff" opacity="0.85"/>
+
+          <rect x="33.2" y="56.8" width="5.6" height="6.6" rx="1" fill="#18191b"/>
+          <rect x="34.1" y="57.1" width="3.8" height="5.1" rx="0.8" fill="url(#s60MetalClip)"/>
+          <rect x="34.6" y="58.7" width="2.8" height="2.2" rx="0.4" fill="#ffffff" opacity="0.85"/>
+
+          <!-- Bakır Kontak Delikleri -->
+          <circle cx="24.2" cy="36" r="4.3" fill="#2c211c"/>
+          <circle cx="24.2" cy="36" r="3.8" fill="url(#s60CopperHole)"/>
+          <path d="M 21.2 37.8 A 3.6 3.6 0 0 1 26.8 33.4 A 3.4 3.4 0 0 0 21.2 37.8 Z" fill="#4e2311" opacity="0.65"/>
+
+          <circle cx="47.8" cy="36" r="4.3" fill="#2c211c"/>
+          <circle cx="47.8" cy="36" r="3.8" fill="url(#s60CopperHole)"/>
+          <path d="M 44.8 37.8 A 3.6 3.6 0 0 1 50.4 33.4 A 3.4 3.4 0 0 0 44.8 37.8 Z" fill="#4e2311" opacity="0.65"/>
+
+          <!-- Kabartma "16 / 250 ~" ve Topraklama Sembolleri -->
+          <g fill="#45474b" stroke="#45474b" stroke-width="0.35">
+            <text x="23" y="45.8" text-anchor="middle" stroke="none" font-size="3.4" font-weight="700" font-family="sans-serif">16</text>
+            <line x1="19.5" y1="46.7" x2="26.5" y2="46.7"/>
+            <text x="23" y="50.1" text-anchor="middle" stroke="none" font-size="3.4" font-weight="700" font-family="sans-serif">250</text>
+            <path d="M 27.3 47.2 Q 28.1 46.3 28.9 47.2 T 30.5 47.2" fill="none" stroke-width="0.45"/>
+
+            <!-- Üst Sağ Topraklama İkonu -->
+            <circle cx="44.2" cy="15.8" r="3.1" fill="none"/>
+            <line x1="44.2" y1="13.7" x2="44.2" y2="15.6"/>
+            <line x1="42.4" y1="15.6" x2="46.0" y2="15.6"/>
+            <line x1="42.9" y1="16.5" x2="45.5" y2="16.5"/>
+            <line x1="43.5" y1="17.4" x2="44.9" y2="17.4"/>
+
+            <!-- Alt Sağ Topraklama İkonu -->
+            <circle cx="44.2" cy="56.2" r="3.1" fill="none"/>
+            <line x1="44.2" y1="54.1" x2="44.2" y2="56.0"/>
+            <line x1="42.4" y1="56.0" x2="46.0" y2="56.0"/>
+            <line x1="42.9" y1="56.9" x2="45.5" y2="56.9"/>
+            <line x1="43.5" y1="57.8" x2="44.9" y2="57.8"/>
+          </g>
+
+          <!-- Alt Kenar Mini Durum LED'i -->
+          <circle id="s60LedDot" cx="36" cy="68.5" r="2.1" fill="#10b981"/>
+        </g>
+
+        <!-- S60'tan Sağdaki Raspberry Pi Kartına Giden Kablo -->
+        <path d="M 265 208 L 320 208" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+        <path class="power-flow" d="M 265 208 L 320 208" stroke="#059669" stroke-width="3" stroke-linecap="round"/>
+
+        <!-- Sağ Orta-Üst: Raspberry Pi & Canlı Güç (Tıklanınca HA History açar) -->
+        <g class="metric-clickable" transform="translate(320, 160)" onclick="openMoreInfo(CONFIG.entities.rpiPower)">
+          <title>Güç geçmişini açmak için tıklayın</title>
+          <rect class="metric-box-bg" x="0" y="0" width="162" height="96" rx="13" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.6"/>
+          <text x="14" y="23" fill="#64748b" font-size="10.5" font-weight="800" font-family="sans-serif">RASPBERRY PI</text>
+          <text id="svgWattVal" x="14" y="56" fill="#0f172a" font-size="25" font-weight="800" font-family="monospace">--.- W</text>
+          <!-- Tek Durum Noktası (Duruma göre sadece yeşil veya sadece kırmızı) -->
+          <circle id="svgRpiStatusDot" cx="19" cy="77" r="4.5" fill="#059669"/>
+          <text id="svgRpiStatus" x="31" y="81" fill="#059669" font-size="11" font-weight="700" font-family="sans-serif">Priz Açık</text>
+        </g>
+
+        <!-- PRİZ 3 (Boş) -->
+        <g transform="translate(229, 324)">
+          <circle r="28" fill="#1b1e24" stroke="#14161b" stroke-width="1.6"/>
+          <circle cx="0" cy="-12" r="3.5" fill="#0f1115"/>
+          <circle cx="0" cy="12" r="3.5" fill="#0f1115"/>
+          <rect x="-20" y="-17" width="8" height="4" rx="1" transform="rotate(-35 -20 -17)" fill="#94a3b8"/>
+          <rect x="13" y="14" width="8" height="4" rx="1" transform="rotate(-35 13 14)" fill="#94a3b8"/>
+        </g>
+
+        <!-- PRİZ 4 (EN SON PRİZ): TERMOSTAT CİHAZI -->
+        <g transform="translate(193, 404)">
+          <rect x="0" y="0" width="72" height="72" rx="14" fill="#f8fafc" stroke="#0284c7" stroke-width="2"/>
+          <circle cx="36" cy="24" r="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+          <circle cx="36" cy="24" r="3.5" fill="#0284c7"/>
+          <text x="36" y="49" text-anchor="middle" fill="#0f172a" font-size="8.5" font-weight="800" font-family="sans-serif">TERMOSTAT</text>
+          <text x="36" y="61" text-anchor="middle" fill="#64748b" font-size="7.5" font-weight="700" font-family="sans-serif">FAN KONTROL</text>
+        </g>
+
+        <!-- Termostattan Sol Alt Fana Giden Kontrol/Prob Hattı -->
+        <path d="M 193 434 L 146 434 L 146 392 L 122 392" stroke="#0284c7" stroke-width="2.2" stroke-dasharray="4 3" fill="none"/>
+
+        <!-- Sağ Alt: Termostat Sıcaklık Göstergesi (Tıklanınca HA History açar) -->
+        <path d="M 265 440 L 320 440" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>
+        <g class="metric-clickable" transform="translate(320, 396)" onclick="openMoreInfo(CONFIG.entities.tempSensor)">
+          <title>Sıcaklık geçmişini açmak için tıklayın</title>
+          <rect class="metric-box-bg" x="0" y="0" width="162" height="88" rx="13" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.6"/>
+          <text x="14" y="24" fill="#64748b" font-size="10.5" font-weight="800" font-family="sans-serif">SICAKLIK</text>
+          <text id="svgTempVal" x="14" y="62" fill="#0f172a" font-size="28" font-weight="800" font-family="monospace">--.-°C</text>
+        </g>
+      </svg>
+
+      <!-- SONOFF S60 ÜZERİNE GELİNCE AÇILAN PRİZ KONTROL BALONU -->
+      <div class="plug-popover" id="plugPopover">
+        <div class="pop-head">
+          <span class="pop-title">Sonoff S60 • RPi</span>
+          <span class="pop-status" id="popStatus">Açık</span>
+        </div>
+        <div class="pop-watt"><span id="popWattVal">--.-</span><small>W</small></div>
+        <div class="pop-actions">
+          <button class="btn-lock" id="lockBtn" onclick="toggleLock()" title="Güvenlik kilidini aç/kapat">🔒</button>
+          <button class="btn-switch on" id="switchBtn" disabled onclick="togglePlug()">Kapat</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CONFIG = {
+      entities: {
+        tempSensor: 'sensor.socket_thermostat_temperature',
+        rpiSwitch: 'switch.rpi_priz',
+        rpiPower: 'sensor.rpi_priz_sonoff_power'
+      },
+      haUrl: '',
+      haToken: '',
+      pollMs: 2000
+    };
+
+    const state = {
+      temp: null,
+      rpiOn: true,
+      power: null,
+      unlocked: false,
+      lockTimer: null,
+      popoverPinned: false,
+      hideTimer: null,
+      mode: 'connecting'
+    };
+
+    // Home Assistant Native More-Info / History Penceresini Aç
+    function openMoreInfo(entityId) {
+      try {
+        const haEl = window.parent?.document?.querySelector('home-assistant');
+        if (haEl) {
+          const ev = new Event('hass-more-info', {
+            bubbles: true,
+            composed: true
+          });
+          ev.detail = { entityId };
+          haEl.dispatchEvent(ev);
+          return;
+        }
+      } catch (e) {}
+
+      // HA dışında açıldıysa kısa bilgi ver
+      const connText = document.getElementById('connText');
+      const prev = connText.textContent;
+      connText.textContent = 'HA İçinde Açılır';
+      setTimeout(() => { connText.textContent = prev; }, 1500);
+    }
+
+    // Priz Üzerine Gelme (Hover) & Dokunma Kontrolleri
+    const s60Group = document.getElementById('s60Group');
+    const plugPopover = document.getElementById('plugPopover');
+
+    function showPopover() {
+      clearTimeout(state.hideTimer);
+      plugPopover.classList.add('open');
+    }
+
+    function scheduleHidePopover() {
+      if (state.popoverPinned || state.unlocked) return;
+      clearTimeout(state.hideTimer);
+      state.hideTimer = setTimeout(() => {
+        if (!state.popoverPinned && !state.unlocked) {
+          plugPopover.classList.remove('open');
+        }
+      }, 250);
+    }
+
+    s60Group.addEventListener('mouseenter', showPopover);
+    s60Group.addEventListener('mouseleave', scheduleHidePopover);
+    plugPopover.addEventListener('mouseenter', showPopover);
+    plugPopover.addEventListener('mouseleave', scheduleHidePopover);
+
+    s60Group.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.popoverPinned = !state.popoverPinned;
+      if (state.popoverPinned) {
+        showPopover();
+      } else if (!state.unlocked) {
+        plugPopover.classList.remove('open');
+      }
+    });
+
+    plugPopover.addEventListener('click', (e) => e.stopPropagation());
+
+    document.addEventListener('click', () => {
+      state.popoverPinned = false;
+      if (!state.unlocked) {
+        plugPopover.classList.remove('open');
+      }
+    });
+
+    function getParentHass() {
+      try {
+        const haEl = window.parent?.document?.querySelector('home-assistant');
+        if (haEl && haEl.hass && haEl.hass.states) {
+          return haEl.hass;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function syncStates() {
+      const hass = getParentHass();
+
+      if (hass) {
+        setConn('hass', 'HA');
+        const tObj = hass.states[CONFIG.entities.tempSensor];
+        const sObj = hass.states[CONFIG.entities.rpiSwitch];
+        const pObj = hass.states[CONFIG.entities.rpiPower];
+
+        if (tObj && !isNaN(parseFloat(tObj.state))) state.temp = parseFloat(tObj.state);
+        if (sObj) state.rpiOn = sObj.state === 'on';
+        if (pObj && !isNaN(parseFloat(pObj.state))) state.power = parseFloat(pObj.state);
+        render();
+        return;
+      }
+
+      if (CONFIG.haUrl && CONFIG.haToken) {
+        try {
+          const ids = Object.values(CONFIG.entities);
+          const list = await Promise.all(
+            ids.map(id =>
+              fetch(`${CONFIG.haUrl.replace(/\/$/, '')}/api/states/${id}`, {
+                headers: { Authorization: `Bearer ${CONFIG.haToken}` }
+              }).then(r => r.json())
+            )
+          );
+          setConn('rest', 'API');
+          const map = Object.fromEntries(list.map(x => [x.entity_id, x]));
+
+          if (map[CONFIG.entities.tempSensor]) {
+            const t = parseFloat(map[CONFIG.entities.tempSensor].state);
+            if (!isNaN(t)) state.temp = t;
+          }
+          if (map[CONFIG.entities.rpiSwitch]) state.rpiOn = map[CONFIG.entities.rpiSwitch].state === 'on';
+          if (map[CONFIG.entities.rpiPower]) {
+            const w = parseFloat(map[CONFIG.entities.rpiPower].state);
+            if (!isNaN(w)) state.power = w;
+          }
+          render();
+          return;
+        } catch (err) {
+          setConn('error', 'Hata');
+        }
+      }
+
+      // Demo Modu
+      if (state.mode !== 'demo') {
+        state.temp = 29.5;
+        state.power = 11.6;
+        state.rpiOn = true;
+      } else {
+        state.temp = +(state.temp + (Math.random() - 0.48) * 0.2).toFixed(1);
+        state.power = state.rpiOn ? +(10.9 + Math.random() * 2.1).toFixed(1) : 0.0;
+      }
+      setConn('demo', 'Demo');
+      render();
+    }
+
+    function setConn(mode, label) {
+      state.mode = mode;
+      const dot = document.getElementById('connDot');
+      dot.className = 'conn-dot' + (mode === 'demo' ? ' demo' : mode === 'error' ? ' error' : '');
+      document.getElementById('connText').textContent = label;
+    }
+
+    function toggleLock() {
+      state.unlocked = !state.unlocked;
+      clearTimeout(state.lockTimer);
+      if (state.unlocked) {
+        state.lockTimer = setTimeout(() => {
+          state.unlocked = false;
+          render();
+        }, 6000);
+      }
+      render();
+    }
+
+    async function togglePlug() {
+      if (!state.unlocked) return;
+      const btn = document.getElementById('switchBtn');
+      const turnOn = !state.rpiOn;
+      const service = turnOn ? 'turn_on' : 'turn_off';
+
+      btn.classList.add('pending');
+      state.unlocked = false;
+      clearTimeout(state.lockTimer);
+
+      try {
+        const hass = getParentHass();
+        if (hass) {
+          await hass.callService('switch', service, { entity_id: CONFIG.entities.rpiSwitch });
+          setTimeout(syncStates, 300);
+        } else if (CONFIG.haUrl && CONFIG.haToken) {
+          await fetch(`${CONFIG.haUrl.replace(/\/$/, '')}/api/services/switch/${service}`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${CONFIG.haToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ entity_id: CONFIG.entities.rpiSwitch })
+          });
+          setTimeout(syncStates, 300);
+        } else {
+          state.rpiOn = turnOn;
+          render();
+        }
+      } finally {
+        setTimeout(() => btn.classList.remove('pending'), 350);
+      }
+    }
+
+    function render() {
+      const root = document.getElementById('cardRoot');
+      root.classList.toggle('rpi-on', state.rpiOn);
+
+      // Sıcaklık
+      const tStr = state.temp !== null ? `${state.temp.toFixed(1)}°C` : '--.-°C';
+      document.getElementById('svgTempVal').textContent = tStr;
+
+      // Güç & Priz
+      const wNumStr = state.power !== null ? state.power.toFixed(1) : '--.-';
+      document.getElementById('svgWattVal').textContent = `${wNumStr} W`;
+      document.getElementById('popWattVal').textContent = wNumStr;
+
+      const s60LedRing = document.getElementById('s60LedRing');
+      const s60LedDot = document.getElementById('s60LedDot');
+      const svgRpiStatusDot = document.getElementById('svgRpiStatusDot');
+      const svgRpiStatus = document.getElementById('svgRpiStatus');
+      const popStatus = document.getElementById('popStatus');
+
+      if (state.rpiOn) {
+        s60LedRing.setAttribute('stroke', '#10b981');
+        s60LedDot.setAttribute('fill', '#10b981');
+        svgRpiStatusDot.setAttribute('fill', '#059669');
+        svgRpiStatus.textContent = 'Priz Açık';
+        svgRpiStatus.setAttribute('fill', '#059669');
+        popStatus.textContent = 'Açık';
+        popStatus.className = 'pop-status';
+      } else {
+        s60LedRing.setAttribute('stroke', '#94a3b8');
+        s60LedDot.setAttribute('fill', '#dc2626');
+        svgRpiStatusDot.setAttribute('fill', '#dc2626');
+        svgRpiStatus.textContent = 'Priz Kapalı';
+        svgRpiStatus.setAttribute('fill', '#dc2626');
+        popStatus.textContent = 'Kapalı';
+        popStatus.className = 'pop-status off';
+      }
+
+      const lockBtn = document.getElementById('lockBtn');
+      const switchBtn = document.getElementById('switchBtn');
+      lockBtn.classList.toggle('unlocked', state.unlocked);
+      lockBtn.textContent = state.unlocked ? '🔓' : '🔒';
+
+      switchBtn.disabled = !state.unlocked;
+      switchBtn.textContent = state.rpiOn ? 'Kapat' : 'Aç';
+      switchBtn.className = 'btn-switch ' + (state.rpiOn ? 'on' : 'off-ready');
+    }
+
+    syncStates();
+    setInterval(syncStates, CONFIG.pollMs);
+  </script>
+</body>
+</html>
