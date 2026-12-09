@@ -223,6 +223,7 @@ state_display: |
 | `entities` | yok | Entity'leri tek tek elle eşleştirir (aşağıdaki tabloya bak). En yüksek önceliklidir. |
 | `entity_prefix` | yok | Eski davranış: `<alan>.<ön ek><son ek>` biçiminde entity adı üretir. Verilirse otomatik cihaz bulma devre dışı kalır. |
 | `title` | `Çalışma Masası` | Kart başlığı. |
+| `history_view` | `dialog` | Değerlere dokununca geçmişin nasıl açılacağı. `dialog`: HA'nın kendi more-info penceresi. `inline`: kart içinde 24 saatlik grafik. `auto`: dar ekranda (≤600 px) ve HA uygulamasında `inline`, geniş ekranda `dialog`. |
 | `min_height` | `30` | Bu değerin altındaki masa yüksekliği okumaları geçici hata sayılır ve yok sayılır (son geçerli değer korunur). |
 | `min_distance` | `1` | Bu değerin altındaki koltuk mesafesi okumaları geçici hata sayılır ve yok sayılır. |
 
@@ -266,6 +267,7 @@ Bir entity'nin sonundaki adı tek başına değişirse (ör. `hafiza_1` → `mem
 ## Davranış Notları
 
 - **Tıklamalar:** MASA ve KOLTUK değerleri kendi entity'lerinin geçmişini açar. Masa resmi tıklanmaz. Hafıza, yukarı/aşağı ve DUR butonları `button.press` çağırır. Restart onay sorar.
+- **Geçmiş görünümü:** Değerlere dokununca HA'nın kendi more-info penceresi açılır (`history_view: dialog`). Android uygulamasında popup içinden açılan more-info penceresi geri tuşunu bozabiliyor (ilk geri more-info'yu kapatıyor, ikincisi popup yerine uygulamadan çıkarıyor). Bu davranış HA/browser_mod/uygulama tarafından geliyor olabilir; kartın içinde grafik göstermeyi tercih edenler için `history_view: inline` seçeneği vardır.
 - **Eksik entity uyarısı:** Bulunamayan entity olursa kartın üstünde "N entity bulunamadı" uyarısı ve ilk eksik entity'nin adı gösterilir. Değerler sessizce `--.-` kalmaz.
 - **Geçici 0 okumaları:** Masa hareket ederken sensör anlık `0` gönderebilir. Kart bunu yok sayar ve son geçerli değeri tutar (`min_height`, `min_distance`). İstersen ESPHome tarafında sensörün `filters` bölümüne `- filter_out: 0` da ekleyebilirsin.
 - **Tema:** Tasarım açık temaya göre sabittir; koyu temada kendi renkleriyle görünür.
