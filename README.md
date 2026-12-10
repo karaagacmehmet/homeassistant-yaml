@@ -1,6 +1,6 @@
-# Home Assistant Özel Kartları: Masa Kontrol, UPS, Fotoğraf Çerçevesi, Akıllı Priz
+# Home Assistant Özel Kartları: Masa Kontrol, UPS, Fotoğraf Çerçevesi, Akıllı Priz, Bulaşık Makinesi, Sıcaklık ve Nem
 
-Bu depoda dört bağımsız özel kart bulunur. Hepsi aynı mantıkla çalışır: JS dosyası bir kez Kaynaklar'a eklenir, sonra her dashboard'da ve popup'ta kullanılabilir. Entity adları kodun içinde tutulmaz, kart ayarlarından (ya da kart editöründen) belirlenir.
+Bu depoda altı bağımsız özel kart bulunur. Hepsi aynı mantıkla çalışır: JS dosyası bir kez Kaynaklar'a eklenir, sonra her dashboard'da ve popup'ta kullanılabilir. Entity adları kodun içinde tutulmaz, kart ayarlarından (ya da kart editöründen) belirlenir.
 
 | Kart | Ne yapar | Bölüm |
 |---|---|---|
@@ -8,6 +8,8 @@ Bu depoda dört bağımsız özel kart bulunur. Hepsi aynı mantıkla çalışı
 | `custom:ups-card` | UPS görseli, kilitli priz kontrolü, güç ve sıcaklık | [UPS Kartı](#ups-kartı-customups-card) |
 | `custom:picture-frame-card` | ESP32 fotoğraf çerçevesi yönetimi | [Fotoğraf Çerçevesi Kartı](#fotoğraf-çerçevesi-kartı-custompicture-frame-card) |
 | `custom:power-strip-card` | 4 prizli + USB'li akıllı uzatma: priz başına anahtar, takılı cihaz çizimi, mavi LED | [Akıllı Priz Kartı](#akıllı-priz-kartı-custompower-strip-card) |
+| `custom:dishwasher-card` | Bulaşık makinesi: koyu panel, program düğmeleri, kalan süre, başlat/durdur | [Bulaşık Makinesi Kartı](#bulaşık-makinesi-kartı-customdishwasher-card) |
+| `custom:temp-humidity-card` | Bir odanın sıcaklığı ve nemi: büyük değer, nem çubuğu, konfor etiketi | [Sıcaklık ve Nem Kartı](#sıcaklık-ve-nem-kartı-customtemp-humidity-card) |
 
 ---
 
@@ -398,6 +400,40 @@ Dokunma: prize/düğmeye dokunmak anahtarı doğrudan açar/kapatır; prizin üs
 
 ---
 
+## Bulaşık Makinesi Kartı (`custom:dishwasher-card`)
+
+Home Connect (Bosch/Siemens) bulaşık makinesi için telefon dostu tek tasarım: koyu panelde durum, kalan süre ve kapak/Wi-Fi/uzaktan bilgileri; altında program düğmeleri, ek işlevler ve güç/başlat düğmeleri.
+
+Kurulum: `dishwasher-card.js` dosyasını `/config/www/community/dishwasher-card/` içine koy, Kaynaklar'a `/local/community/dishwasher-card/dishwasher-card.js` (JavaScript Module) olarak ekle. Örnek: `dishwasher-kart.yaml`.
+
+| Seçenek | Açıklama |
+|---|---|
+| `device` | Makinenin HA cihazı. Verilirse entity'ler adlarından otomatik bulunur. |
+| `entities` | Entity'leri tek tek belirler (cihazdan önceliklidir): `power`, `select`, `operation`, `door`, `remaining`, `progress`, `start` (script ya da button), `stop`, `child_lock`, `hygiene`, `half_load`, `connectivity`, `remote_control`, `remote_start`. |
+| `programs` | Program düğmeleri: `{option, label}` listesi ya da `all`. Boşsa `select`'in seçeneklerinden adına göre tahmin edilir. |
+| `extras` | Ek işlev düğmeleri: `hygiene`, `half_load`, `child_lock`, `machine_care`. Varsayılan: ilk üçü. |
+| `title` | İsteğe bağlı başlık. |
+
+Davranış: seçili programın düğmesi koyulaşır ve kırmızı ışığı yanar. Makine kapalıyken program ve işlev düğmeleri pasiftir. Sol yuvarlak düğme gücü açıp kapatır; büyük düğme başlatır, çalışırken durdur olur (kapak açıkken başlatılamaz). Panelin üstündeki kapak, Wi-Fi, uzaktan kontrol ve uzaktan başlatma simgelerine dokununca ilgili entity'nin ayrıntısı açılır; kalan süreye dokununca durum entity'sinin ayrıntısı açılır. Kalan süre; dakika/saniye sayısı, "0:40" metni ya da zaman damgası olabilir.
+
+---
+
+## Sıcaklık ve Nem Kartı (`custom:temp-humidity-card`)
+
+Bir odanın sıcaklığı ve nemi tek kartta. Sıcaklığa ya da neme dokunmak HA'nın kendi more-info penceresini açar. Normal kart ya da picture-elements üzerindeki bir simgeye bağlı popup olarak kullanılabilir (örnek: `temp-humidity-kart.yaml`).
+
+Kurulum: `temp-humidity-card.js` dosyasını `/config/www/community/temp-humidity-card/` içine koy, Kaynaklar'a `/local/community/temp-humidity-card/temp-humidity-card.js` (JavaScript Module) olarak ekle.
+
+| Seçenek | Açıklama |
+|---|---|
+| `temperature`, `humidity` | Sıcaklık ve nem sensörleri (biri olmasa da çalışır; nem yoksa nem bölümü gizlenir). |
+| `device` | Sensörlerin cihazı. Verilirse sıcaklık/nem sensörleri `device_class`'a göre otomatik bulunur. |
+| `name`, `icon` | Odanın adı ve simgesi. |
+| `layout` | `card` (varsayılan: büyük değer + nem çubuğu) ya da `compact` (tek satır). |
+| `comfort` | Konfor sınırları: `humidity: [40, 60]`, `temperature: [20, 26]`. Dışına çıkınca etiket "Kuru / Nemli / Soğuk / Sıcak" olur, değerler ve çubuk renklenir. |
+
+---
+
 ## Güvenlik ve Paylaşım Notları
 
 - Kart ve HTML dosyaları tarayıcıda çalışan arayüz kodudur; içlerinde token, parola ya da API anahtarı yoktur ve HA'ya kendi başlarına erişim vermezler. Yalnızca açık HA oturumunun içinden çalışırlar.
@@ -421,4 +457,8 @@ Dokunma: prize/düğmeye dokunmak anahtarı doğrudan açar/kapatır; prizin üs
 | `picture-frame-kart.yaml` | Fotoğraf çerçevesi kartı örneği |
 | `power-strip-card.js` | Akıllı priz kartı ve editörü |
 | `power-strip-kart.yaml` | Akıllı priz kartı örneği |
+| `dishwasher-card.js` | Bulaşık makinesi paneli kartı ve editörü |
+| `dishwasher-kart.yaml` | Bulaşık makinesi kartı örneği |
+| `temp-humidity-card.js` | Sıcaklık ve nem kartı ve editörü |
+| `temp-humidity-kart.yaml` | Sıcaklık ve nem kartı örneği (kart + plan popup) |
 | `ups.html`, `picture_frame.html` | Eski HTML sayfaları (kartlarla değiştirildi) |
