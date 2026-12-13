@@ -1,14 +1,14 @@
 /*
- * picture-frame-card — ESP32 fotoğraf çerçevesi yönetimi (Fotoğraflar / Kontroller / Sistem).   v1
- * picture_frame.html dosyasının dashboard kartı hâli. Kurulum:
+ * picture-frame-card — ESP32 fotoğraf çerçevesi yönetimi (Fotoğraflar / Kontroller / Özel Günler / Sistem).   v6
+ * picture_frame.html dosyasının dashboard kartı hâli (v2: + Özel Günler sekmesi). Kurulum:
  *   /config/www/community/picture-frame-card/picture-frame-card.js
  *   Kaynak: /local/community/picture-frame-card/picture-frame-card.js (JavaScript module)
  * Kullanım: type: custom:picture-frame-card   (seçenekler için picture-frame-kart.yaml)
  * Evde doğrudan çerçeveye, dışarıda Home Assistant (shell_command) üzerinden bağlanır; "mode: auto" ikisini kendisi seçer.
  */
 const CSS = "\n    * { box-sizing: border-box; }\n    body { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; background: #f5f7fa; color: #1e293b; margin: 0; padding: 16px; }\n    .wrap { max-width: 760px; margin: 0 auto; }\n    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }\n    .tab { flex: 1; padding: 11px; border: none; border-radius: 10px; background: #e2e8f0; color: #334155; font-size: 15px; font-weight: 600; cursor: pointer; }\n    .tab.active { background: #2563eb; color: #fff; }\n    .card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 2px 8px rgba(0,0,0,.06); margin-bottom: 14px; }\n    h2 { font-size: 16px; margin: 0 0 12px; }\n    .upload-box { border: 2px dashed #cbd5e1; border-radius: 12px; padding: 22px 16px; text-align: center; cursor: pointer; display: block; margin-bottom: 14px; }\n    .upload-box:hover { border-color: #2563eb; }\n    #edCanvas { width: 100%; aspect-ratio: 800/480; border-radius: 10px; background: #000; touch-action: none; cursor: grab; display: block; }\n    #edCanvas.drag { cursor: grabbing; }\n    .edbtns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }\n    .ctl.sm { padding: 6px 0; }\n    .ctl.sm .nm { flex: 0 0 92px; font-size: 13px; }\n    .thumb.over { outline: 3px solid #2563eb; }\n    .thumb .badge { position: absolute; top: 6px; left: 6px; min-width: 26px; padding: 3px 7px; border-radius: 13px; background: rgba(15,23,42,.88); color: #fff; font-size: 12px; font-weight: 700; text-align: center; }\n    .thumb .mv { position: absolute; bottom: 22px; width: 30px; height: 30px; border-radius: 50%; border: none; background: rgba(37,99,235,.92); color: #fff; font-size: 13px; cursor: pointer; }\n    .thumb .mv.l { left: 6px; } .thumb .mv.r { right: 6px; }\n    .grid.sorting .thumb { cursor: grab; }\n    button.btn { padding: 11px 14px; border: none; border-radius: 10px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }\n    button.btn.full { width: 100%; }\n    button.btn.ghost { background: #e2e8f0; color: #334155; }\n    button.btn.danger { background: #dc2626; }\n    button.btn.small { padding: 7px 10px; font-size: 13px; border-radius: 8px; }\n    button:disabled { background: #94a3b8 !important; color: #fff !important; cursor: not-allowed; }\n    .status { margin-top: 10px; font-size: 13px; text-align: center; color: #475569; min-height: 18px; }\n    .status.err { color: #b91c1c; }\n    .status.ok { color: #15803d; }\n    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }\n    .thumb { position: relative; border-radius: 10px; overflow: hidden; background: #0f172a; aspect-ratio: 800/480; }\n    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }\n    .thumb .name { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px; font-size: 11px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.75)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .thumb .del { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 50%; border: none; background: rgba(220,38,38,.92); color: #fff; font-size: 16px; cursor: pointer; }\n    .row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }\n    .row:last-child { border-bottom: none; }\n    .row .info { flex: 1; min-width: 0; }\n    .row .t { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .row .s { font-size: 12px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .row .acts { display: flex; gap: 6px; flex-shrink: 0; }\n    .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }\n    .form label { font-size: 12px; color: #475569; display: block; margin-bottom: 3px; }\n    .form .full { grid-column: 1 / -1; }\n    input[type=text], input[type=number], select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; }\n    .hint { font-size: 12px; color: #64748b; margin-top: 4px; }\n    .muted { color: #64748b; font-size: 13px; }\n    .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }\n    .hidden { display: none !important; }\n    .stat { padding: 10px 0; border-bottom: 1px solid #e2e8f0; cursor: pointer; }\n    .stat:last-child { border-bottom: none; }\n    .stat .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }\n    .stat .nm { font-weight: 600; font-size: 14px; }\n    .stat .val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }\n    .stat .sub { font-size: 12px; color: #64748b; margin-top: 4px; }\n    .meter { height: 8px; border-radius: 4px; background: #e2e8f0; overflow: hidden; }\n    .meter > i { display: block; height: 100%; width: 0; background: #22c55e; transition: width .4s, background .4s; }\n    .ctl { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }\n    .ctl:last-child { border-bottom: none; }\n    .ctl .nm { flex: 0 0 150px; font-weight: 600; font-size: 14px; }\n    .ctl input[type=range] { flex: 1; }\n    .ctl select { flex: 1; }\n    .ctl .v { width: 52px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }\n  ";
-const HTML = "<div class=\"wrap\">\n  <div class=\"tabs\">\n    <button class=\"tab active\" id=\"tabPhotos\">Fotoğraflar</button>\n    <button class=\"tab\" id=\"tabCtrl\">Kontroller</button>\n    <button class=\"tab\" id=\"tabSys\">Sistem</button>\n  </div>\n\n  <!-- ============================ FOTOĞRAFLAR ============================ -->\n  <div id=\"paneP\">\n    <div class=\"card\">\n      <h2>Yeni fotoğraf</h2>\n      <label class=\"upload-box\" for=\"fileInput\">\n        <strong>Fotoğraf Seç veya Çek</strong><br />\n        <span style=\"font-size:12px;color:#64748b;\">Seçtikten sonra kırpıp yakınlaştırabilirsiniz; 800x480 boyutuna otomatik getirilir</span>\n        <input type=\"file\" id=\"fileInput\" accept=\"image/*\" hidden />\n      </label>\n\n      <div id=\"imgEditor\" class=\"hidden\">\n        <canvas id=\"edCanvas\" width=\"800\" height=\"480\"></canvas>\n        <div class=\"hint\" style=\"text-align:center\">Sürükleyerek konumlandırın · fare tekerleği / iki parmakla yakınlaştırın. Gördüğünüz kadraj çerçevede de aynen görünür.</div>\n        <div class=\"edbtns\">\n          <button class=\"btn small ghost\" id=\"edRotL\">⟲ Sola</button>\n          <button class=\"btn small ghost\" id=\"edRotR\">⟳ Sağa</button>\n          <button class=\"btn small ghost\" id=\"edFlip\">⇋ Çevir</button>\n          <button class=\"btn small ghost\" id=\"edFill\">Doldur</button>\n          <button class=\"btn small ghost\" id=\"edFit\">Sığdır</button>\n          <button class=\"btn small ghost\" id=\"edReset\">Sıfırla</button>\n          <button class=\"btn small ghost\" id=\"edCancelImg\">Vazgeç</button>\n        </div>\n        <div class=\"ctl sm\"><div class=\"nm\">Yakınlaştır</div><input type=\"range\" id=\"edZoom\" min=\"50\" max=\"400\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edZoomV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Parlaklık</div><input type=\"range\" id=\"edBr\" min=\"50\" max=\"150\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edBrV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Kontrast</div><input type=\"range\" id=\"edCt\" min=\"50\" max=\"150\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edCtV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Doygunluk</div><input type=\"range\" id=\"edSat\" min=\"0\" max=\"200\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edSatV\">%100</div></div>\n      </div>\n      <button class=\"btn full\" id=\"sendBtn\" disabled style=\"margin-top:10px\">Çerçeveye Gönder</button>\n      <div class=\"status\" id=\"upStatus\"></div>\n    </div>\n\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Çerçevedeki fotoğraflar <span class=\"muted\" id=\"photoCount\"></span></h2>\n        <div style=\"display:flex;gap:6px\">\n          <button class=\"btn small danger\" id=\"delCurBtn\" title=\"Çerçevede şu an görünen fotoğrafı siler\">Aktifi sil</button>\n          <button class=\"btn small ghost\" id=\"sortBtn\">Sırala</button>\n          <button class=\"btn small ghost\" id=\"refreshBtn\">Yenile</button>\n        </div>\n      </div>\n      <div id=\"sortBar\" class=\"hidden\" style=\"margin-bottom:10px\">\n        <div class=\"edbtns\" style=\"margin-top:0\">\n          <button class=\"btn small ghost\" id=\"sortShuffle\">Karıştır</button>\n          <button class=\"btn small ghost\" id=\"sortReverse\">Ters çevir</button>\n          <button class=\"btn small ghost\" id=\"sortAz\">A → Z</button>\n          <button class=\"btn small ghost\" id=\"sortDefault\">Varsayılan</button>\n          <button class=\"btn small\" id=\"sortSave\" disabled>Sırayı kaydet</button>\n        </div>\n        <div class=\"hint\">Fotoğrafları sürükleyin veya ◀ ▶ ile taşıyın; çerçevede bu sırayla gösterilir. Yeni yüklenenler sona eklenir. \"Varsayılan\" yükleme sırasına döndürür.</div>\n      </div>\n      <div class=\"grid\" id=\"photoGrid\"></div>\n      <div class=\"status\" id=\"listStatus\"></div>\n    </div>\n  </div>\n\n  <!-- ============================ KONTROLLER ============================ -->\n  <div id=\"paneC\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Kartlar <span class=\"muted\" id=\"cardCount\"></span></h2>\n        <button class=\"btn small\" id=\"addBtn\">+ Kart ekle</button>\n      </div>\n      <div id=\"cardList\"></div>\n      <div class=\"status\" id=\"cfgStatus\"></div>\n      <button class=\"btn full\" id=\"saveCfgBtn\" disabled style=\"margin-top:10px\">Kaydet ve çerçeveyi yeniden başlat</button>\n      <div class=\"hint\" style=\"text-align:center\">Kaydedince çerçeve ~10 sn içinde yeniden başlar ve yeni kartları yükler.</div>\n    </div>\n\n    <div class=\"card hidden\" id=\"editor\">\n      <h2 id=\"editorTitle\">Kart</h2>\n      <div class=\"form\">\n        <div class=\"full\">\n          <label>Home Assistant varlığı (yazarak arayın)</label>\n          <input type=\"text\" id=\"fEntity\" list=\"entityList\" placeholder=\"light.salon\" autocomplete=\"off\" />\n          <datalist id=\"entityList\"></datalist>\n          <div class=\"hint\" id=\"entityState\"></div>\n        </div>\n        <div><label>Kart adı</label><input type=\"text\" id=\"fName\" maxlength=\"40\" /></div>\n        <div><label>Simge</label><select id=\"fIcon\"></select></div>\n        <div>\n          <label>Tür</label>\n          <select id=\"fKind\">\n            <option value=\"toggle\">Aç / Kapat (durum gösterir)</option>\n            <option value=\"call\">Tek dokunuşluk (sahne, betik, düğme)</option>\n            <option value=\"show\">Sadece göster (sensör vb.)</option>\n          </select>\n        </div>\n        <div><label>HA hizmeti</label><input type=\"text\" id=\"fSvc\" placeholder=\"light.toggle\" /></div>\n        <div><label>Öznitelik (isteğe bağlı)</label><input type=\"text\" id=\"fAttr\" placeholder=\"current_temperature\" /></div>\n        <div><label>Birim (isteğe bağlı)</label><input type=\"text\" id=\"fUnit\" maxlength=\"8\" placeholder=\"°C\" /></div>\n        <div class=\"full\">\n          <label style=\"display:flex;gap:8px;align-items:center;font-size:13px;color:#1e293b\">\n            <input type=\"checkbox\" id=\"fLong\" /> Yanlışlıkla basılmasın: yalnızca basılı tutunca çalışsın (kapı, garaj vb.)\n          </label>\n        </div>\n      </div>\n      <div class=\"status\" id=\"edStatus\"></div>\n      <div style=\"display:flex;gap:8px;margin-top:10px\">\n        <button class=\"btn\" id=\"edOk\" style=\"flex:1\">Tamam</button>\n        <button class=\"btn ghost\" id=\"edCancel\" style=\"flex:1\">Vazgeç</button>\n      </div>\n    </div>\n  </div>\n\n  <!-- ============================ SİSTEM ============================ -->\n  <div id=\"paneS\" class=\"hidden\">\n    <div class=\"card\">\n      <h2>Sistem durumu <span class=\"muted\" style=\"font-weight:400\">· geçmiş grafiği için bir satıra dokunun</span></h2>\n      <div id=\"sysStats\"></div>\n      <div class=\"status\" id=\"sysNote\"></div>\n    </div>\n    <div class=\"card\">\n      <h2>Ayarlar</h2>\n      <div class=\"ctl\">\n        <div class=\"nm\">Slayt süresi</div>\n        <select id=\"sysPeriod\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Ekran parlaklığı</div>\n        <input type=\"range\" id=\"sysBright\" min=\"10\" max=\"100\" step=\"5\" value=\"100\" />\n        <div class=\"v\" id=\"sysBrightV\">%100</div>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Aktif ekran <span class=\"muted\" style=\"font-weight:400\">· şu an gösterilen</span></div>\n        <select id=\"sysScreen\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Açılış ekranı <span class=\"muted\" style=\"font-weight:400\">· açılışta ve boşta dönülen</span></div>\n        <select id=\"sysDefScreen\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Çerçeve</div>\n        <button class=\"btn danger\" id=\"sysRestart\">Yeniden başlat</button>\n      </div>\n      <div class=\"status\" id=\"sysCtlStatus\"></div>\n    </div>\n    <div class=\"card\">\n      <h2>Uçak radarı haritası</h2>\n      <div class=\"muted\" style=\"margin-bottom:8px\">Çerçevedeki radar ekranının \"Harita\" görünümü için arka plan oluşturur ve çerçeveye yükler (bir kez yeterli). Merkez evinizin konumudur.</div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Merkez (enlem, boylam)</div>\n        <input type=\"number\" id=\"mapLat\" step=\"0.0001\" placeholder=\"enlem\" />\n        <input type=\"number\" id=\"mapLon\" step=\"0.0001\" placeholder=\"boylam\" />\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Yarıçap (km)</div>\n        <input type=\"number\" id=\"mapR\" min=\"5\" max=\"400\" step=\"1\" value=\"50\" />\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Harita stili</div>\n        <select id=\"mapStyle\">\n          <option value=\"dark\">Koyu gri (şehir adlı) - önerilen</option>\n          <option value=\"darknl\">Koyu gri (etiketsiz)</option>\n          <option value=\"street\">Renkli sokak haritası (Esri) - canlı</option>\n          <option value=\"topo\">Renkli arazi / topoğrafya (Esri) - canlı</option>\n          <option value=\"satlbl\">Uydu + yer adları (Esri) - canlı</option>\n          <option value=\"sat\">Uydu (Esri)</option>\n          <option value=\"osm\">Standart (OpenStreetMap)</option>\n        </select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Karartma</div>\n        <input type=\"range\" id=\"mapDim\" min=\"0\" max=\"70\" step=\"5\" value=\"0\" />\n        <div class=\"v\" id=\"mapDimV\">%0</div>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Canlılık (renk doygunluğu)</div>\n        <input type=\"range\" id=\"mapVib\" min=\"0\" max=\"100\" step=\"5\" value=\"0\" />\n        <div class=\"v\" id=\"mapVibV\">%0</div>\n      </div>\n      <div style=\"text-align:center;margin:10px 0\"><canvas id=\"mapCv\" width=\"376\" height=\"376\" style=\"width:260px;height:260px;border-radius:50%;background:#0b1220\"></canvas></div>\n      <div style=\"display:flex;gap:8px\">\n        <button class=\"btn ghost\" id=\"mapPreview\" style=\"flex:1\">Önizle</button>\n        <button class=\"btn\" id=\"mapSend\" style=\"flex:1\">Çerçeveye yükle</button>\n      </div>\n      <div class=\"status\" id=\"mapStatus\"></div>\n      <div class=\"muted\" style=\"margin-top:6px;font-size:12px\">Yarıçap, Home Assistant otomasyonundaki değerle (50) aynı olmalı; farklı yarıçap için yeniden oluşturup yükleyin. Harita verileri: Esri, HERE, Garmin, © OpenStreetMap katkıcıları.</div>\n    </div>\n  </div>\n\n  <div class=\"card\" style=\"padding:12px\">\n    <div class=\"muted\" style=\"margin-bottom:6px\">Çerçeve bağlantısı</div>\n    <div style=\"display:flex;gap:8px\">\n      <input type=\"text\" id=\"frameUrl\" />\n      <select id=\"modeSel\" style=\"max-width:190px\">\n        <option value=\"auto\">Otomatik</option>\n        <option value=\"direct\">Doğrudan (ev ağı)</option>\n        <option value=\"ha\">HA üzerinden (uzaktan)</option>\n      </select>\n      <button class=\"btn small ghost\" id=\"saveUrl\">Kaydet</button>\n    </div>\n    <div class=\"hint\" id=\"connHint\"></div>\n  </div>\n</div>";
-const SYS = [{"k": "cpu", "d": "sensor", "s": "CPU Kullanımı"}, {"k": "ram", "d": "sensor", "s": "RAM Kullanımı"}, {"k": "psram", "d": "sensor", "s": "PSRAM Kullanımı"}, {"k": "sdfree", "d": "sensor", "s": "SD Boş"}, {"k": "sdtot", "d": "sensor", "s": "SD Toplam"}, {"k": "period", "d": "number", "s": "Slayt Süresi"}, {"k": "bright", "d": "number", "s": "Ekran Parlaklığı"}, {"k": "restart", "d": "button", "s": "Yeniden Başlat"}, {"k": "screen", "d": "select", "s": "Aktif Ekran"}, {"k": "defscr", "d": "select", "s": "Açılış Ekranı"}, {"k": "delcur", "d": "button", "s": "Aktif Fotoğrafı Sil"}, {"k": "batt", "d": "sensor", "s": "Pil"}, {"k": "battv", "d": "sensor", "s": "Pil Gerilimi"}, {"k": "temp", "d": "sensor", "s": "ESP32 Sıcaklığı"}];
+const HTML = "<div class=\"wrap\">\n  <div class=\"tabs\">\n    <button class=\"tab active\" id=\"tabPhotos\">Fotoğraflar</button>\n    <button class=\"tab\" id=\"tabCtrl\">Kontroller</button>\n    <button class=\"tab\" id=\"tabDays\">Özel Günler</button>\n    <button class=\"tab\" id=\"tabSys\">Sistem</button>\n  </div>\n\n  <!-- ============================ FOTOĞRAFLAR ============================ -->\n  <div id=\"paneP\">\n    <div class=\"card\">\n      <h2>Yeni fotoğraf</h2>\n      <label class=\"upload-box\" for=\"fileInput\">\n        <strong>Fotoğraf Seç veya Çek</strong><br />\n        <span style=\"font-size:12px;color:#64748b;\">Seçtikten sonra kırpıp yakınlaştırabilirsiniz; 800x480 boyutuna otomatik getirilir</span>\n        <input type=\"file\" id=\"fileInput\" accept=\"image/*\" hidden />\n      </label>\n\n      <div id=\"imgEditor\" class=\"hidden\">\n        <canvas id=\"edCanvas\" width=\"800\" height=\"480\"></canvas>\n        <div class=\"hint\" style=\"text-align:center\">Sürükleyerek konumlandırın · fare tekerleği / iki parmakla yakınlaştırın. Gördüğünüz kadraj çerçevede de aynen görünür.</div>\n        <div class=\"edbtns\">\n          <button class=\"btn small ghost\" id=\"edRotL\">⟲ Sola</button>\n          <button class=\"btn small ghost\" id=\"edRotR\">⟳ Sağa</button>\n          <button class=\"btn small ghost\" id=\"edFlip\">⇋ Çevir</button>\n          <button class=\"btn small ghost\" id=\"edFill\">Doldur</button>\n          <button class=\"btn small ghost\" id=\"edFit\">Sığdır</button>\n          <button class=\"btn small ghost\" id=\"edReset\">Sıfırla</button>\n          <button class=\"btn small ghost\" id=\"edCancelImg\">Vazgeç</button>\n        </div>\n        <div class=\"ctl sm\"><div class=\"nm\">Yakınlaştır</div><input type=\"range\" id=\"edZoom\" min=\"50\" max=\"400\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edZoomV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Parlaklık</div><input type=\"range\" id=\"edBr\" min=\"50\" max=\"150\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edBrV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Kontrast</div><input type=\"range\" id=\"edCt\" min=\"50\" max=\"150\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edCtV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Doygunluk</div><input type=\"range\" id=\"edSat\" min=\"0\" max=\"200\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edSatV\">%100</div></div>\n      </div>\n      <button class=\"btn full\" id=\"sendBtn\" disabled style=\"margin-top:10px\">Çerçeveye Gönder</button>\n      <div class=\"status\" id=\"upStatus\"></div>\n    </div>\n\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Çerçevedeki fotoğraflar <span class=\"muted\" id=\"photoCount\"></span></h2>\n        <div style=\"display:flex;gap:6px\">\n          <button class=\"btn small danger\" id=\"delCurBtn\" title=\"Çerçevede şu an görünen fotoğrafı siler\">Aktifi sil</button>\n          <button class=\"btn small ghost\" id=\"sortBtn\">Sırala</button>\n          <button class=\"btn small ghost\" id=\"refreshBtn\">Yenile</button>\n        </div>\n      </div>\n      <div id=\"sortBar\" class=\"hidden\" style=\"margin-bottom:10px\">\n        <div class=\"edbtns\" style=\"margin-top:0\">\n          <button class=\"btn small ghost\" id=\"sortShuffle\">Karıştır</button>\n          <button class=\"btn small ghost\" id=\"sortReverse\">Ters çevir</button>\n          <button class=\"btn small ghost\" id=\"sortAz\">A → Z</button>\n          <button class=\"btn small ghost\" id=\"sortDefault\">Varsayılan</button>\n          <button class=\"btn small\" id=\"sortSave\" disabled>Sırayı kaydet</button>\n        </div>\n        <div class=\"hint\">Fotoğrafları sürükleyin veya ◀ ▶ ile taşıyın; çerçevede bu sırayla gösterilir. Yeni yüklenenler sona eklenir. \"Varsayılan\" yükleme sırasına döndürür.</div>\n      </div>\n      <div class=\"grid\" id=\"photoGrid\"></div>\n      <div class=\"status\" id=\"listStatus\"></div>\n    </div>\n  </div>\n\n  <!-- ============================ KONTROLLER ============================ -->\n  <div id=\"paneC\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Kartlar <span class=\"muted\" id=\"cardCount\"></span></h2>\n        <button class=\"btn small\" id=\"addBtn\">+ Kart ekle</button>\n      </div>\n      <div id=\"cardList\"></div>\n      <div class=\"status\" id=\"cfgStatus\"></div>\n      <button class=\"btn full\" id=\"saveCfgBtn\" disabled style=\"margin-top:10px\">Kaydet ve çerçeveyi yeniden başlat</button>\n      <div class=\"hint\" style=\"text-align:center\">Kaydedince çerçeve ~10 sn içinde yeniden başlar ve yeni kartları yükler.</div>\n    </div>\n\n    <div class=\"card hidden\" id=\"editor\">\n      <h2 id=\"editorTitle\">Kart</h2>\n      <div class=\"form\">\n        <div class=\"full\">\n          <label>Home Assistant varlığı (yazarak arayın)</label>\n          <input type=\"text\" id=\"fEntity\" list=\"entityList\" placeholder=\"light.salon\" autocomplete=\"off\" />\n          <datalist id=\"entityList\"></datalist>\n          <div class=\"hint\" id=\"entityState\"></div>\n        </div>\n        <div><label>Kart adı</label><input type=\"text\" id=\"fName\" maxlength=\"40\" /></div>\n        <div><label>Simge</label><select id=\"fIcon\"></select></div>\n        <div>\n          <label>Tür</label>\n          <select id=\"fKind\">\n            <option value=\"toggle\">Aç / Kapat (durum gösterir)</option>\n            <option value=\"call\">Tek dokunuşluk (sahne, betik, düğme)</option>\n            <option value=\"show\">Sadece göster (sensör vb.)</option>\n          </select>\n        </div>\n        <div><label>HA hizmeti</label><input type=\"text\" id=\"fSvc\" placeholder=\"light.toggle\" /></div>\n        <div><label>Öznitelik (isteğe bağlı)</label><input type=\"text\" id=\"fAttr\" placeholder=\"current_temperature\" /></div>\n        <div><label>Birim (isteğe bağlı)</label><input type=\"text\" id=\"fUnit\" maxlength=\"8\" placeholder=\"°C\" /></div>\n        <div class=\"full\">\n          <label style=\"display:flex;gap:8px;align-items:center;font-size:13px;color:#1e293b\">\n            <input type=\"checkbox\" id=\"fLong\" /> Yanlışlıkla basılmasın: yalnızca basılı tutunca çalışsın (kapı, garaj vb.)\n          </label>\n        </div>\n      </div>\n      <div class=\"status\" id=\"edStatus\"></div>\n      <div style=\"display:flex;gap:8px;margin-top:10px\">\n        <button class=\"btn\" id=\"edOk\" style=\"flex:1\">Tamam</button>\n        <button class=\"btn ghost\" id=\"edCancel\" style=\"flex:1\">Vazgeç</button>\n      </div>\n    </div>\n  </div>\n\n  <!-- ============================ ÖZEL GÜNLER ============================ -->\n  <div id=\"paneD\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Özel günler <span class=\"muted\" id=\"dayCount\"></span></h2>\n        <button class=\"btn small\" id=\"dayAddBtn\">+ Gün ekle</button>\n      </div>\n      <div class=\"hint\" style=\"margin:0 0 10px\">Çerçeve her gün sabah 08:00'de o günün kutlamasını tam ekran gösterir (ekran kapalıysa açar). \"Teşekkürler\" düğmesine basılana kadar ekranda kalır; kapatılan kutlama aynı gün tekrar çıkmaz.</div>\n      <div id=\"dayList\"></div>\n      <button class=\"btn full\" id=\"daySaveBtn\" disabled style=\"margin-top:12px\">Çerçeveye kaydet</button>\n      <div class=\"status\" id=\"dayStatus\"></div>\n    </div>\n\n    <div class=\"card hidden\" id=\"dayEditor\">\n      <h2 id=\"dayEdTitle\">Yeni gün</h2>\n      <div class=\"form\">\n        <div class=\"full\"><label>Tür</label><select id=\"dType\"></select></div>\n        <div id=\"dNameBox\"><label id=\"dNameLbl\">İsim (isteğe bağlı)</label><input type=\"text\" id=\"dName\" maxlength=\"24\" /></div>\n        <div id=\"dHeadBox\"><label>Başlık (isteğe bağlı)</label><input type=\"text\" id=\"dHead\" maxlength=\"40\" /></div>\n        <div class=\"full\" id=\"dDateBox\">\n          <label>Tarih</label>\n          <div style=\"display:flex;gap:8px\">\n            <select id=\"dDay\" style=\"flex:1\"></select>\n            <select id=\"dMon\" style=\"flex:2\"></select>\n            <input type=\"number\" id=\"dYear\" placeholder=\"Yıl (isteğe bağlı)\" min=\"1900\" max=\"2100\" style=\"flex:2\" />\n          </div>\n          <div class=\"hint\" id=\"dDateHint\">Yıl yazarsanız ekranda yaş / kaçıncı yıl dönümü olduğu da görünür.</div>\n        </div>\n        <div class=\"full\">\n          <label>Mesaj (boşsa hazır mesaj kullanılır) <span class=\"muted\" id=\"dMsgCnt\"></span></label>\n          <textarea id=\"dMsg\" rows=\"3\" maxlength=\"150\" style=\"width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;font-family:inherit\"></textarea>\n        </div>\n      </div>\n      <div class=\"hint\" style=\"margin-top:10px\">Önizleme (çerçevedeki görünümün yaklaşık hali; çerçevede simgeler hareketli süzülür):</div>\n      <div id=\"dPrev\" style=\"position:relative;overflow:hidden;border-radius:10px;aspect-ratio:800/480;margin-top:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px\">\n        <span id=\"dPrevFl\" style=\"position:absolute;inset:0;pointer-events:none\"></span>\n        <div id=\"dPrevHero\" style=\"display:flex;gap:18px;align-items:center;z-index:1;line-height:0\"></div>\n        <div id=\"dPrevHead\" style=\"font-weight:700;color:#fff;text-align:center;z-index:1\"></div>\n        <div id=\"dPrevSub\" style=\"text-align:center;z-index:1;font-size:13px\"></div>\n        <div id=\"dPrevMsg\" style=\"text-align:center;max-width:82%;z-index:1;font-size:13px\"></div>\n        <div id=\"dPrevBtn\" style=\"margin-top:4px;padding:8px 26px;border-radius:12px;font-weight:600;font-size:14px;z-index:1\">Teşekkürler</div>\n      </div>\n      <div class=\"edbtns\" style=\"margin-top:12px\">\n        <button class=\"btn\" id=\"dOk\">Tamam</button>\n        <button class=\"btn ghost\" id=\"dTest\">Çerçevede önizle</button>\n        <button class=\"btn ghost\" id=\"dCancel\">İptal</button>\n      </div>\n      <div class=\"status\" id=\"dEdStatus\"></div>\n    </div>\n  </div>\n\n  <!-- ============================ SİSTEM ============================ -->\n  <div id=\"paneS\" class=\"hidden\">\n    <div class=\"card\">\n      <h2>Sistem durumu <span class=\"muted\" style=\"font-weight:400\">· geçmiş grafiği için bir satıra dokunun</span></h2>\n      <div id=\"sysStats\"></div>\n      <div class=\"status\" id=\"sysNote\"></div>\n    </div>\n    <div class=\"card\">\n      <h2>Ayarlar</h2>\n      <div class=\"ctl\">\n        <div class=\"nm\">Slayt süresi</div>\n        <select id=\"sysPeriod\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Ekran parlaklığı</div>\n        <input type=\"range\" id=\"sysBright\" min=\"10\" max=\"100\" step=\"5\" value=\"100\" />\n        <div class=\"v\" id=\"sysBrightV\">%100</div>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Aktif ekran <span class=\"muted\" style=\"font-weight:400\">· şu an gösterilen</span></div>\n        <select id=\"sysScreen\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Açılış ekranı <span class=\"muted\" style=\"font-weight:400\">· açılışta ve boşta dönülen</span></div>\n        <select id=\"sysDefScreen\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Çerçeve</div>\n        <button class=\"btn danger\" id=\"sysRestart\">Yeniden başlat</button>\n      </div>\n      <div class=\"status\" id=\"sysCtlStatus\"></div>\n    </div>\n    <div class=\"card\">\n      <h2>Uçak radarı haritası</h2>\n      <div class=\"muted\" style=\"margin-bottom:8px\">Çerçevedeki radar ekranının \"Harita\" görünümü için arka plan oluşturur ve çerçeveye yükler (bir kez yeterli). Merkez evinizin konumudur.</div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Merkez (enlem, boylam)</div>\n        <input type=\"number\" id=\"mapLat\" step=\"0.0001\" placeholder=\"enlem\" />\n        <input type=\"number\" id=\"mapLon\" step=\"0.0001\" placeholder=\"boylam\" />\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Yarıçap (km)</div>\n        <input type=\"number\" id=\"mapR\" min=\"5\" max=\"400\" step=\"1\" value=\"50\" />\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Harita stili</div>\n        <select id=\"mapStyle\">\n          <option value=\"dark\">Koyu gri (şehir adlı) - önerilen</option>\n          <option value=\"darknl\">Koyu gri (etiketsiz)</option>\n          <option value=\"street\">Renkli sokak haritası (Esri) - canlı</option>\n          <option value=\"topo\">Renkli arazi / topoğrafya (Esri) - canlı</option>\n          <option value=\"satlbl\">Uydu + yer adları (Esri) - canlı</option>\n          <option value=\"sat\">Uydu (Esri)</option>\n          <option value=\"osm\">Standart (OpenStreetMap)</option>\n        </select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Karartma</div>\n        <input type=\"range\" id=\"mapDim\" min=\"0\" max=\"70\" step=\"5\" value=\"0\" />\n        <div class=\"v\" id=\"mapDimV\">%0</div>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Canlılık (renk doygunluğu)</div>\n        <input type=\"range\" id=\"mapVib\" min=\"0\" max=\"100\" step=\"5\" value=\"0\" />\n        <div class=\"v\" id=\"mapVibV\">%0</div>\n      </div>\n      <div style=\"text-align:center;margin:10px 0\"><canvas id=\"mapCv\" width=\"376\" height=\"376\" style=\"width:260px;height:260px;border-radius:50%;background:#0b1220\"></canvas></div>\n      <div style=\"display:flex;gap:8px\">\n        <button class=\"btn ghost\" id=\"mapPreview\" style=\"flex:1\">Önizle</button>\n        <button class=\"btn\" id=\"mapSend\" style=\"flex:1\">Çerçeveye yükle</button>\n      </div>\n      <div class=\"status\" id=\"mapStatus\"></div>\n      <div class=\"muted\" style=\"margin-top:6px;font-size:12px\">Yarıçap, Home Assistant otomasyonundaki değerle (50) aynı olmalı; farklı yarıçap için yeniden oluşturup yükleyin. Harita verileri: Esri, HERE, Garmin, © OpenStreetMap katkıcıları.</div>\n    </div>\n  </div>\n\n  <div class=\"card\" style=\"padding:12px\">\n    <div class=\"muted\" style=\"margin-bottom:6px\">Çerçeve bağlantısı</div>\n    <div style=\"display:flex;gap:8px\">\n      <input type=\"text\" id=\"frameUrl\" />\n      <select id=\"modeSel\" style=\"max-width:190px\">\n        <option value=\"auto\">Otomatik</option>\n        <option value=\"direct\">Doğrudan (ev ağı)</option>\n        <option value=\"ha\">HA üzerinden (uzaktan)</option>\n      </select>\n      <button class=\"btn small ghost\" id=\"saveUrl\">Kaydet</button>\n    </div>\n    <div class=\"hint\" id=\"connHint\"></div>\n  </div>\n</div>";
+const SYS = [{"k": "cpu", "d": "sensor", "s": "CPU Kullanımı"}, {"k": "ram", "d": "sensor", "s": "RAM Kullanımı"}, {"k": "psram", "d": "sensor", "s": "PSRAM Kullanımı"}, {"k": "sdfree", "d": "sensor", "s": "SD Boş"}, {"k": "sdtot", "d": "sensor", "s": "SD Toplam"}, {"k": "period", "d": "number", "s": "Slayt Süresi"}, {"k": "bright", "d": "number", "s": "Ekran Parlaklığı"}, {"k": "restart", "d": "button", "s": "Yeniden Başlat"}, {"k": "screen", "d": "select", "s": "Aktif Ekran"}, {"k": "defscr", "d": "select", "s": "Açılış Ekranı"}, {"k": "delcur", "d": "button", "s": "Aktif Fotoğrafı Sil"}, {"k": "batt", "d": "sensor", "s": "Pil"}, {"k": "battv", "d": "sensor", "s": "Pil Gerilimi"}, {"k": "temp", "d": "sensor", "s": "ESP32 Sıcaklığı"}, {"k": "wifi", "d": "sensor", "s": "Wi-Fi Sinyali"}];
 
 function pfInit(host, root, api) {
   "use strict";
@@ -106,6 +106,9 @@ function pfInit(host, root, api) {
     if (u === "/api/photos") return haShell((PFX + "api_photos"), {}, ms).then(mkResp);
     if (u === "/api/config" && m === "GET") return haShell((PFX + "api_config_get"), {}, ms).then(mkResp);
     if (u === "/api/config") return haShell((PFX + "api_config_set"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
+    if (u === "/api/special" && m === "GET") return haShell((PFX + "api_special_get"), {}, ms).then(mkResp);
+    if (u === "/api/special") return haShell((PFX + "api_special_set"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
+    if (u === "/api/special_test") return haShell((PFX + "api_special_test"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
     if (u === "/api/delete") return haShell((PFX + "api_delete"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
     if (u === "/api/order") return haShell((PFX + "api_order_set"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
     return Promise.reject(new Error("HA modunda desteklenmiyor: " + u));
@@ -155,15 +158,19 @@ function pfInit(host, root, api) {
   function showTab(which) {
     $("paneP").classList.toggle("hidden", which !== "p");
     $("paneC").classList.toggle("hidden", which !== "c");
+    $("paneD").classList.toggle("hidden", which !== "d");
     $("paneS").classList.toggle("hidden", which !== "s");
     $("tabPhotos").classList.toggle("active", which === "p");
     $("tabCtrl").classList.toggle("active", which === "c");
+    $("tabDays").classList.toggle("active", which === "d");
     $("tabSys").classList.toggle("active", which === "s");
     if (which === "c") loadConfig();
+    if (which === "d") { renderDays(); if (!dLoaded) loadDays(); }
     if (which === "s") sysShow();
   }
   $("tabPhotos").addEventListener("click", function () { showTab("p"); });
   $("tabCtrl").addEventListener("click", function () { showTab("c"); });
+  $("tabDays").addEventListener("click", function () { showTab("d"); });
   $("tabSys").addEventListener("click", function () { showTab("s"); });
 
   // =====================================================================
@@ -633,7 +640,8 @@ function pfInit(host, root, api) {
     delcur: { d: "button", s: "Aktif Fotoğrafı Sil" },
     batt:   { d: "sensor", s: "Pil" },
     battv:  { d: "sensor", s: "Pil Gerilimi" },
-    temp:   { d: "sensor", s: "ESP32 Sıcaklığı" }
+    temp:   { d: "sensor", s: "ESP32 Sıcaklığı" },
+    wifi:   { d: "sensor", s: "Wi-Fi Sinyali" }
   };
   var SYS_PERIODS = [[5, "5 sn"], [10, "10 sn"], [15, "15 sn"], [30, "30 sn"], [60, "1 dk"], [300, "5 dk"], [600, "10 dk"]];
   var sysIds = {}, sysTimer = null, sysDrag = false;
@@ -679,7 +687,8 @@ function pfInit(host, root, api) {
     { key: "psram", name: "PSRAM", more: "psram" },
     { key: "sd", name: "SD kart", more: "sdfree" },
     { key: "batt", name: "Pil", more: "batt" },
-    { key: "temp", name: "ESP32 sıcaklığı", more: "temp" }
+    { key: "temp", name: "ESP32 sıcaklığı", more: "temp" },
+    { key: "wifi", name: "Wi-Fi sinyali", more: "wifi" }
   ];
   function sysBuild() {
     var box = $("sysStats");
@@ -747,6 +756,15 @@ function pfInit(host, root, api) {
       sysSetRow("temp", Math.round(tc) + " °C", (tc - 40) / 50 * 100,
         tc >= 80 ? "Çok sıcak: havalandırmayı kontrol edin" : (tc >= 70 ? "Sıcak" : "Normal"), tempColor(tc));
     } else { sysSetRow("temp", "—", null, "Ölçüm yok (yeni yazılım yüklenmemiş olabilir)"); }
+
+    // Wi-Fi sinyal gücü (dBm): -60 ve üstü çok iyi, -70 ve üstü iyi, -80 ve üstü orta; çubuk -100..-40 dBm arasını gösterir
+    if (!sysFind("wifi")) missing.push(SYS_DEFS.wifi.s);
+    var wr = sysNum("wifi");
+    if (wr !== null) {
+      sysSetRow("wifi", Math.round(wr) + " dBm", (wr + 100) / 60 * 100,
+        wr >= -60 ? "Çok iyi" : (wr >= -70 ? "İyi" : (wr >= -80 ? "Orta" : "Zayıf: çerçeveyi modeme yaklaştırın")),
+        wr >= -70 ? "#22c55e" : (wr >= -80 ? "#f59e0b" : "#dc2626"));
+    } else { sysSetRow("wifi", "—", null, "Ölçüm yok (yeni yazılım yüklenmemiş olabilir)"); }
 
     var pid = sysFind("period");
     if (!pid) missing.push(SYS_DEFS.period.s);
@@ -991,7 +1009,227 @@ function pfInit(host, root, api) {
     });
   });
 
-  var onUnload = function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } };
+
+  // =====================================================================
+  //  ÖZEL GÜNLER (doğum günü, evlilik yıl dönümü...). Çerçevede SD'de saklanır; her gün 08:00'de kutlanır.
+  // =====================================================================
+  // Simgeler çerçevedeki ile aynı MDI simgeleri ve renkler (cerceve_kutlama.h > DES tablosu); [simge, renk]
+  var DTYPES = [
+    { n: "Doğum günü", bg: "#2A0F3D", ac: "#FBCFE8", mg: "#E9D5FF", bt: "#BE185D", bf: "#FCE7F3",
+      hero: [["flower-tulip", "#F472B6"], ["cake-variant", "#FDE68A"], ["flower", "#C084FC"]],
+      fl: [["balloon", "#F472B6"], ["star", "#FBBF24"], ["flower", "#C084FC"]] },
+    { n: "Evlilik yıl dönümü", bg: "#3B0A1A", ac: "#FDA4AF", mg: "#FECDD3", bt: "#BE123C", bf: "#FFE4E6",
+      hero: [["heart", "#DC2626"], ["ring", "#FCD34D"], ["heart", "#DC2626"]],
+      fl: [["heart", "#DC2626"], ["heart-outline", "#EF4444"], ["star-four-points", "#FCD34D"]] },
+    { n: "Özel gün (başlığı sen yaz)", bg: "#062B33", ac: "#67E8F9", mg: "#A5F3FC", bt: "#0E7490", bf: "#CFFAFE",
+      hero: [["gift", "#F472B6"], ["party-popper", "#FBBF24"], ["star", "#67E8F9"]],
+      fl: [["star", "#FBBF24"], ["shimmer", "#67E8F9"], ["party-popper", "#F472B6"]] },
+    { n: "Sevgililer Günü", bg: "#500724", ac: "#FBCFE8", mg: "#FBCFE8", bt: "#DB2777", bf: "#FCE7F3", dm: 2, dd: 14,
+      hero: [["heart", "#DC2626"], ["heart-multiple", "#EF4444"], ["hand-heart", "#DC2626"]],
+      fl: [["heart", "#DC2626"], ["heart-outline", "#EF4444"], ["heart", "#EF4444"]] },
+    { n: "Yılbaşı", bg: "#0B1B3A", ac: "#FDE68A", mg: "#BFDBFE", bt: "#1D4ED8", bf: "#DBEAFE", dm: 1, dd: 1,
+      hero: [["firework", "#FBBF24"], ["pine-tree", "#34D399"], ["firework", "#F472B6"]],
+      fl: [["snowflake", "#BFDBFE"], ["star", "#FDE68A"], ["shimmer", "#93C5FD"]] },
+    { n: "Kadınlar Günü", bg: "#052E16", ac: "#FDE047", mg: "#BBF7D0", bt: "#15803D", bf: "#DCFCE7", dm: 3, dd: 8,
+      hero: [["flower-tulip", "#FDE047"], ["flower", "#FACC15"], ["flower-poppy", "#F9A8D4"]],
+      fl: [["flower", "#FDE047"], ["flower-tulip", "#F9A8D4"], ["flower-poppy", "#FACC15"]] },
+    { n: "Anneler Günü (Mayıs'ın 2. pazarı)", bg: "#3A1325", ac: "#FDA4AF", mg: "#FBCFE8", bt: "#BE185D", bf: "#FCE7F3", dm: 5, dd: 0,
+      hero: [["flower", "#FDA4AF"], ["mother-heart", "#DC2626"], ["flower-tulip", "#FBCFE8"]],
+      fl: [["heart", "#DC2626"], ["flower", "#FDA4AF"], ["heart-outline", "#EF4444"]] }
+  ];
+  var EMO = { "flower-tulip": "🌷", "cake-variant": "🎂", flower: "🌸", heart: "❤️", ring: "💍", gift: "🎁", "party-popper": "🎉", star: "⭐",
+    "heart-multiple": "💞", "hand-heart": "🤝", firework: "🎆", "pine-tree": "🎄", "flower-poppy": "🌺", "mother-heart": "🤱", balloon: "🎈",
+    "heart-outline": "🤍", "star-four-points": "✨", shimmer: "✨", snowflake: "❄️" };
+  // HA'nın MDI simgesi (çerçevedeki ile aynı çizim); ha-icon yoksa emoji
+  function dIco(it, size, extra) {
+    var st = "color:" + it[1] + ";" + (extra || "");
+    if (customElements.get("ha-icon")) return '<ha-icon icon="mdi:' + it[0] + '" style="--mdc-icon-size:' + size + "px;display:inline-block;line-height:0;" + st + '"></ha-icon>';
+    return '<span style="font-size:' + Math.round(size * 0.8) + 'px;' + st + '">' + (EMO[it[0]] || "") + "</span>";
+  }
+  var MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+  var DEF_MSG = [
+    "Sağlıkla, mutlulukla, sevgiyle dolu nice yıllara.", "İyi ki seninleyim. Nice yıllara birlikte.", "",
+    "Her gün seninle sevgililer günü.", "Yeni yılın bize sağlık, huzur ve neşe getirmesini dilerim.",
+    "Hayatıma kattığın her şey için teşekkür ederim.", "Verdiğin emek ve sevgi için sana minnettarım."
+  ];
+  var MAX_DAYS = 40;
+  var days = [], dDirty = false, dEdit = -1, dLoaded = false;
+
+  function dHead(x, yr) {
+    var n = (x.y > 0 && yr > x.y) ? yr - x.y : 0, h = "", s = "";
+    if (x.t === 0) { h = x.n ? "İyi ki doğdun " + x.n : "İyi ki doğdun"; if (n) s = n + ". yaşın kutlu olsun"; }
+    else if (x.t === 1) { h = n ? n + ". evlilik yıl dönümümüz kutlu olsun" : "Evlilik yıl dönümümüz kutlu olsun"; }
+    else if (x.t === 2) { h = "Özel günümüz kutlu olsun"; if (n) s = n + ". yıl dönümü"; }
+    else if (x.t === 3) h = "Sevgililer Günümüz kutlu olsun";
+    else if (x.t === 4) h = "Mutlu yıllar";
+    else if (x.t === 5) h = "Kadınlar Günün kutlu olsun";
+    else h = "Anneler Günün kutlu olsun";
+    if (x.h) h = x.h;
+    return { head: h, sub: s, msg: x.msg || DEF_MSG[x.t] };
+  }
+  function motherDay(y) {
+    var first = new Date(y, 4, 1).getDay();            // 0 = pazar
+    return 1 + (7 - first) % 7 + 7;
+  }
+  function dateText(x) {
+    if (x.t === 6) return "Mayıs ayının 2. pazarı";
+    return x.d + " " + MONTHS[x.m - 1] + (x.y ? " " + x.y : "");
+  }
+  function daysUntil(x) {
+    var now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    for (var k = 0; k < 2; k++) {
+      var yr = now.getFullYear() + k, m = x.m, d = x.d;
+      if (x.t === 6) { m = 5; d = motherDay(yr); }
+      if (m === 2 && d === 29 && new Date(yr, 1, 29).getMonth() !== 1) d = 28;
+      var dt = new Date(yr, m - 1, d);
+      if (dt >= t0) return Math.round((dt - t0) / 86400000);
+    }
+    return 0;
+  }
+  function untilText(n) { return n === 0 ? "Bugün" : n === 1 ? "Yarın" : n + " gün sonra"; }
+
+  function renderDays() {
+    var box = $("dayList"); box.innerHTML = "";
+    $("dayCount").textContent = days.length ? "(" + days.length + ")" : "";
+    $("dayAddBtn").disabled = days.length >= MAX_DAYS;
+    if (!days.length) { box.innerHTML = '<div class="muted">Henüz kayıt yok. "+ Gün ekle" ile doğum günü veya yıl dönümü ekleyin.</div>'; }
+    var order = days.map(function (x, i) { return i; }).sort(function (a, b) { return daysUntil(days[a]) - daysUntil(days[b]); });
+    order.forEach(function (i) {
+      var x = days[i], T = DTYPES[x.t], u = daysUntil(x);
+      var title = x.h || (x.t === 0 && x.n ? x.n + " · " + T.n : T.n);
+      var row = document.createElement("div"); row.className = "row";
+      row.innerHTML = '<div style="width:44px;height:44px;border-radius:12px;background:' + T.bg + ';display:flex;align-items:center;justify-content:center">' + dIco(T.hero[1], 26, "") + '</div>' +
+        '<div class="info"><div class="t">' + esc(title) + '</div><div class="s">' + esc(dateText(x)) + ' · ' + untilText(u) + '</div></div>' +
+        '<div class="acts"><button class="btn small ghost" data-a="t">Önizle</button><button class="btn small ghost" data-a="e">Düzenle</button><button class="btn small danger" data-a="d">Sil</button></div>';
+      row.querySelector('[data-a="t"]').addEventListener("click", function () { testOnFrame(x, $("dayStatus")); });
+      row.querySelector('[data-a="e"]').addEventListener("click", function () { openDayEditor(i); });
+      row.querySelector('[data-a="d"]').addEventListener("click", function () {
+        if (!confirm("Bu kayıt silinsin mi?")) return;
+        days.splice(i, 1); markDayDirty(); renderDays();
+      });
+      box.appendChild(row);
+    });
+    $("daySaveBtn").disabled = !dDirty;
+  }
+  function markDayDirty() {
+    dDirty = true; $("daySaveBtn").disabled = false;
+    setStatus($("dayStatus"), "Kaydedilmemiş değişiklikler var.");
+  }
+
+  function fillDaySelects() {
+    var s = "", i;
+    for (i = 1; i <= 31; i++) s += '<option value="' + i + '">' + i + "</option>";
+    $("dDay").innerHTML = s;
+    s = ""; for (i = 0; i < 12; i++) s += '<option value="' + (i + 1) + '">' + MONTHS[i] + "</option>";
+    $("dMon").innerHTML = s;
+    s = ""; for (i = 0; i < DTYPES.length; i++) s += '<option value="' + i + '">' + DTYPES[i].n + "</option>";
+    $("dType").innerHTML = s;
+  }
+  function readForm() {
+    var t = parseInt($("dType").value, 10) || 0;
+    var y = parseInt($("dYear").value, 10);
+    return { t: t, m: t === 6 ? 5 : (parseInt($("dMon").value, 10) || 1), d: t === 6 ? 1 : (parseInt($("dDay").value, 10) || 1),
+      y: (y >= 1900 && y <= 2100) ? y : 0, n: $("dName").value.trim(), h: $("dHead").value.trim(), msg: $("dMsg").value.trim() };
+  }
+  function syncForm(typeChanged) {
+    var t = parseInt($("dType").value, 10) || 0, T = DTYPES[t];
+    if (typeChanged && T.dm !== undefined && T.dd) { $("dMon").value = T.dm; $("dDay").value = T.dd; }
+    $("dNameBox").classList.toggle("hidden", t !== 0);
+    $("dHeadBox").classList.toggle("full", t !== 0);
+    $("dDateBox").classList.toggle("hidden", t === 6);
+    $("dNameLbl").textContent = "İsim (isteğe bağlı)";
+    $("dHead").placeholder = t === 2 ? "Örn. İlk tanıştığımız gün" : "Boşsa hazır başlık yazılır";
+    $("dMsg").placeholder = DEF_MSG[t] || "Mesajınızı yazın";
+    $("dMsgCnt").textContent = $("dMsg").value.length + "/150";
+    var x = readForm(), c = dHead(x, new Date().getFullYear());
+    var P = $("dPrev"); P.style.background = T.bg;
+    $("dPrevHero").innerHTML = T.hero.map(function (h) { return dIco(h, 56, ""); }).join("");
+    $("dPrevHead").textContent = c.head; $("dPrevHead").style.fontSize = c.head.length > 22 ? "17px" : "22px";
+    $("dPrevSub").textContent = c.sub; $("dPrevSub").style.color = T.ac;
+    $("dPrevMsg").textContent = c.msg; $("dPrevMsg").style.color = T.mg;
+    var b = $("dPrevBtn"); b.style.background = T.bt; b.style.color = T.bf;
+    var fl = "", pos = [[6, 8], [88, 12], [14, 62], [84, 60], [30, 6], [70, 70]];
+    pos.forEach(function (p, k) { fl += '<span style="position:absolute;left:' + p[0] + '%;top:' + p[1] + '%;opacity:.7;line-height:0">' + dIco(T.fl[k % 3], k % 2 ? 30 : 20, "") + "</span>"; });
+    $("dPrevFl").innerHTML = fl;
+  }
+  ["dType"].forEach(function (id) { $(id).addEventListener("change", function () { syncForm(true); }); });
+  ["dName", "dHead", "dDay", "dMon", "dYear", "dMsg"].forEach(function (id) { $(id).addEventListener("input", function () { syncForm(false); }); });
+
+  function openDayEditor(i) {
+    dEdit = i;
+    var x = i >= 0 ? days[i] : { t: 0, m: new Date().getMonth() + 1, d: new Date().getDate(), y: 0, n: "", h: "", msg: "" };
+    $("dayEdTitle").textContent = i >= 0 ? "Kaydı düzenle" : "Yeni gün";
+    $("dType").value = x.t; $("dName").value = x.n || ""; $("dHead").value = x.h || "";
+    $("dDay").value = x.d; $("dMon").value = x.m; $("dYear").value = x.y || ""; $("dMsg").value = x.msg || "";
+    setStatus($("dEdStatus"), "");
+    $("dayEditor").classList.remove("hidden");
+    syncForm(false);
+    $("dayEditor").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function validDay(x) {
+    if (x.t === 2 && !x.h) return "Özel gün için bir başlık yazın.";
+    var dim = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][x.m - 1];
+    if (x.t !== 6 && x.d > dim) return "Seçtiğiniz ayda " + dim + " gün var.";
+    return "";
+  }
+  $("dayAddBtn").addEventListener("click", function () { openDayEditor(-1); });
+  $("dCancel").addEventListener("click", function () { $("dayEditor").classList.add("hidden"); });
+  $("dOk").addEventListener("click", function () {
+    var x = readForm(), e = validDay(x);
+    if (e) { setStatus($("dEdStatus"), e, "err"); return; }
+    if (dEdit >= 0) days[dEdit] = x; else days.push(x);
+    markDayDirty(); renderDays(); $("dayEditor").classList.add("hidden");
+  });
+  $("dTest").addEventListener("click", function () {
+    var x = readForm(), e = validDay(x);
+    if (e) { setStatus($("dEdStatus"), e, "err"); return; }
+    testOnFrame(x, $("dEdStatus"));
+  });
+
+  function testOnFrame(x, el) {
+    setStatus(el, "Çerçeveye gönderiliyor...");
+    frameFetch("/api/special_test", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(x) }, 15000).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || j.error) throw new Error(j.error || ("Çerçeve yanıtı: " + r.status));
+        setStatus(el, "Çerçevede gösteriliyor. Kapatmak için ekrandaki Teşekkürler düğmesine basın.", "ok");
+      });
+    }).catch(function (e) {
+      setStatus(el, "Önizleme gösterilemedi: " + e.message + " (çerçeve yazılımı güncel mi?)", "err");
+    });
+  }
+
+  function loadDays() {
+    if (dDirty) return;
+    setStatus($("dayStatus"), "Çerçeveden okunuyor...");
+    frameFetch("/api/special", {}, 12000).then(function (r) {
+      if (!r.ok) throw new Error("Çerçeve yanıtı: " + r.status);
+      return r.json();
+    }).then(function (j) {
+      days = (j.days || []).map(function (c) {
+        return { t: Math.min(6, Math.max(0, c.t | 0)), m: Math.min(12, Math.max(1, c.m | 0)), d: Math.min(31, Math.max(1, c.d | 0)), y: c.y | 0, n: c.n || "", h: c.h || "", msg: c.msg || "" };
+      });
+      dLoaded = true; dDirty = false; renderDays(); setStatus($("dayStatus"), "");
+    }).catch(function (e) {
+      setStatus($("dayStatus"), "Çerçeveye bağlanılamadı (" + e.message + ").", "err");
+    });
+  }
+  $("daySaveBtn").addEventListener("click", function () {
+    $("daySaveBtn").disabled = true;
+    setStatus($("dayStatus"), "Kaydediliyor...");
+    frameFetch("/api/special", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 1, days: days }) }, 20000).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || j.error) throw new Error(j.error || ("Çerçeve yanıtı: " + r.status));
+        dDirty = false; renderDays();
+        setStatus($("dayStatus"), "Kaydedildi (" + j.days + " kayıt). Çerçevede hemen geçerli.", "ok");
+      });
+    }).catch(function (e) {
+      $("daySaveBtn").disabled = false;
+      setStatus($("dayStatus"), "Kaydedilemedi: " + e.message, "err");
+    });
+  });
+  fillDaySelects();
+
+  var onUnload = function (e) { if (dirty || dDirty) { e.preventDefault(); e.returnValue = ""; } };
   window.addEventListener("beforeunload", onUnload);
 
   renderCards();
