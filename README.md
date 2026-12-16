@@ -1,6 +1,6 @@
-# Home Assistant Özel Kartları: Masa Kontrol, UPS, Fotoğraf Çerçevesi, Akıllı Priz, Bulaşık Makinesi, Sıcaklık ve Nem
+# Home Assistant Özel Kartları: Masa Kontrol, UPS, Fotoğraf Çerçevesi, Akıllı Priz, Bulaşık Makinesi, Sıcaklık ve Nem, Güç İstasyonu
 
-Bu depoda altı bağımsız özel kart bulunur. Hepsi aynı mantıkla çalışır: JS dosyası bir kez Kaynaklar'a eklenir, sonra her dashboard'da ve popup'ta kullanılabilir. Entity adları kodun içinde tutulmaz, kart ayarlarından (ya da kart editöründen) belirlenir.
+Bu depoda yedi bağımsız özel kart bulunur. Hepsi aynı mantıkla çalışır: JS dosyası bir kez Kaynaklar'a eklenir, sonra her dashboard'da ve popup'ta kullanılabilir. Entity adları kodun içinde tutulmaz, kart ayarlarından (ya da kart editöründen) belirlenir.
 
 | Kart | Ne yapar | Bölüm |
 |---|---|---|
@@ -10,6 +10,7 @@ Bu depoda altı bağımsız özel kart bulunur. Hepsi aynı mantıkla çalışı
 | `custom:power-strip-card` | 4 prizli + USB'li akıllı uzatma: priz başına anahtar, takılı cihaz çizimi, mavi LED | [Akıllı Priz Kartı](#akıllı-priz-kartı-custompower-strip-card) |
 | `custom:dishwasher-card` | Bulaşık makinesi: koyu panel, program düğmeleri, kalan süre, başlat/durdur | [Bulaşık Makinesi Kartı](#bulaşık-makinesi-kartı-customdishwasher-card) |
 | `custom:temp-humidity-card` | Bir odanın sıcaklığı ve nemi: büyük değer, nem çubuğu, konfor etiketi | [Sıcaklık ve Nem Kartı](#sıcaklık-ve-nem-kartı-customtemp-humidity-card) |
+| `custom:power-station-card` | Taşınabilir güç istasyonunun ön yüzü: pil, giriş/çıkış gücü, süre, AC/USB/DC | [Güç İstasyonu Kartı](#güç-istasyonu-kartı-custompower-station-card) |
 
 ---
 
@@ -434,6 +435,23 @@ Kurulum: `temp-humidity-card.js` dosyasını `/config/www/community/temp-humidit
 
 ---
 
+## Güç İstasyonu Kartı (`custom:power-station-card`)
+
+EcoFlow Delta tipi taşınabilir güç istasyonunun ön yüzü: üstte AC / güç / USB düğmeleri, ortada giriş gücü, pil yüzdesi (halka), kalan süre ve çıkış gücü gösteren ekran, altında USB portları ve 4 AC soketi; DC 12V ve hücre sıcaklığı alt satırda. Örnek: `power-station-kart.yaml`.
+
+Kurulum: `power-station-card.js` dosyasını `/config/www/community/power-station-card/` içine koy, Kaynaklar'a `/local/community/power-station-card/power-station-card.js` (JavaScript Module) olarak ekle.
+
+| Seçenek | Açıklama |
+|---|---|
+| `device` | Cihaz. Verilirse entity'ler adlarından otomatik bulunur. |
+| `entities` | `battery`, `input_power`, `output_power`, `charge_time`, `discharge_time`, `temperature` (sensör); `ac`, `usb`, `dc` (anahtar); `power_off` (kapatma düğmesi, `button`). Cihazdan önceliklidir. |
+| `confirm_power_off` | `false` yapılırsa GÜÇ düğmesi onay sormadan kapatır (varsayılan: onay sorar). |
+| `title` | İsteğe bağlı başlık. |
+
+Davranış: `power_off` verilmişse üstteki GÜÇ düğmesine dokununca onay kutusu açılır ("Kapat / Vazgeç"); onaylanırsa cihaz tamamen kapanır. Cihaz uzaktan açılamadığı için onay sorulur. AC ve USB düğmelerine, soketlere ve portlara dokunmak anahtarı açıp kapatır; açıkken mavi yanar. DC 12V alt satırdaki düğmeyle açılır. Giriş, çıkış, yüzde ve sıcaklığa dokununca more-info açılır. Şarj olurken "dolmasına", boşalırken "kalan" süre gösterilir. Pil yüzdesi %50 altında turuncu, %20 altında kırmızı olur. Cihaz kapalı ya da ulaşılamıyorsa kart soluklaşır ve uyarı çıkar. Süre sensörleri saat cinsinden varsayılır (birim `min` ya da `s` ise ona göre okunur).
+
+---
+
 ## Güvenlik ve Paylaşım Notları
 
 - Kart ve HTML dosyaları tarayıcıda çalışan arayüz kodudur; içlerinde token, parola ya da API anahtarı yoktur ve HA'ya kendi başlarına erişim vermezler. Yalnızca açık HA oturumunun içinden çalışırlar.
@@ -461,4 +479,6 @@ Kurulum: `temp-humidity-card.js` dosyasını `/config/www/community/temp-humidit
 | `dishwasher-kart.yaml` | Bulaşık makinesi kartı örneği |
 | `temp-humidity-card.js` | Sıcaklık ve nem kartı ve editörü |
 | `temp-humidity-kart.yaml` | Sıcaklık ve nem kartı örneği (kart + plan popup) |
+| `power-station-card.js` | Güç istasyonu kartı ve editörü |
+| `power-station-kart.yaml` | Güç istasyonu kartı örneği |
 | `ups.html`, `picture_frame.html` | Eski HTML sayfaları (kartlarla değiştirildi) |
