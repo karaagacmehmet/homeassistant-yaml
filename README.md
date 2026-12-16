@@ -10,7 +10,7 @@ Bu depoda yedi bağımsız özel kart bulunur. Hepsi aynı mantıkla çalışır
 | `custom:power-strip-card` | 4 prizli + USB'li akıllı uzatma: priz başına anahtar, takılı cihaz çizimi, mavi LED | [Akıllı Priz Kartı](#akıllı-priz-kartı-custompower-strip-card) |
 | `custom:dishwasher-card` | Bulaşık makinesi: koyu panel, program düğmeleri, kalan süre, başlat/durdur | [Bulaşık Makinesi Kartı](#bulaşık-makinesi-kartı-customdishwasher-card) |
 | `custom:temp-humidity-card` | Bir odanın sıcaklığı ve nemi: büyük değer, nem çubuğu, konfor etiketi | [Sıcaklık ve Nem Kartı](#sıcaklık-ve-nem-kartı-customtemp-humidity-card) |
-| `custom:power-station-card` | Taşınabilir güç istasyonunun ön yüzü: pil, giriş/çıkış gücü, süre, AC/USB/DC | [Güç İstasyonu Kartı](#güç-istasyonu-kartı-custompower-station-card) |
+| `custom:power-station-card` | Taşınabilir güç istasyonu (kompakt, açık tema): pil halkası, giriş/çıkış gücü, süre, AC/USB/DC | [Güç İstasyonu Kartı](#güç-istasyonu-kartı-custompower-station-card) |
 
 ---
 
@@ -437,7 +437,7 @@ Kurulum: `temp-humidity-card.js` dosyasını `/config/www/community/temp-humidit
 
 ## Güç İstasyonu Kartı (`custom:power-station-card`)
 
-EcoFlow Delta tipi taşınabilir güç istasyonunun ön yüzü: üstte AC / güç / USB düğmeleri, ortada giriş gücü, pil yüzdesi (halka), kalan süre ve çıkış gücü gösteren ekran, altında USB portları ve 4 AC soketi; DC 12V ve hücre sıcaklığı alt satırda. Örnek: `power-station-kart.yaml`.
+EcoFlow Delta tipi taşınabilir güç istasyonu için kompakt, açık temalı kart: başlıkta cihaz çizimi (ekranındaki çubuk pil seviyesini gösterir), hücre sıcaklığı ve kapatma düğmesi; ortada pil halkası ile giriş / çıkış gücü; altında dolmasına / boşalmasına süre kutuları; en altta AC (priz), USB ve DC 12V düğmeleri. Örnek: `power-station-kart.yaml`. Picture-elements için küçük etiket örnekleri: `power-station-picture-kart.yaml`.
 
 Kurulum: `power-station-card.js` dosyasını `/config/www/community/power-station-card/` içine koy, Kaynaklar'a `/local/community/power-station-card/power-station-card.js` (JavaScript Module) olarak ekle.
 
@@ -448,7 +448,7 @@ Kurulum: `power-station-card.js` dosyasını `/config/www/community/power-statio
 | `confirm_power_off` | `false` yapılırsa GÜÇ düğmesi onay sormadan kapatır (varsayılan: onay sorar). |
 | `title` | İsteğe bağlı başlık. |
 
-Davranış: `power_off` verilmişse üstteki GÜÇ düğmesine dokununca onay kutusu açılır ("Kapat / Vazgeç"); onaylanırsa cihaz tamamen kapanır. Cihaz uzaktan açılamadığı için onay sorulur. AC ve USB düğmelerine, soketlere ve portlara dokunmak anahtarı açıp kapatır; açıkken mavi yanar. DC 12V alt satırdaki düğmeyle açılır. Giriş, çıkış, yüzde ve sıcaklığa dokununca more-info açılır. Şarj olurken "dolmasına", boşalırken "kalan" süre gösterilir. Pil yüzdesi %50 altında turuncu, %20 altında kırmızı olur. Cihaz kapalı ya da ulaşılamıyorsa kart soluklaşır ve uyarı çıkar. Süre sensörleri saat cinsinden varsayılır (birim `min` ya da `s` ise ona göre okunur).
+Davranış: `power_off` verilmişse başlıktaki güç düğmesine dokununca kartın üstünde "Cihaz kapatılsın mı?" onay penceresi açılır (Vazgeç / Kapat); onaylanırsa cihaz tamamen kapanır. `confirm_style` ile değiştirilebilir: `overlay` (varsayılan, kartın içinde ortada), `native` (Home Assistant'ın kendi onay penceresi), `popup` (browser_mod popup'ı), `inline` (kartın içinde satır). `native` ve `popup` mümkün değilse `overlay`'e düşer. Cihaz uzaktan açılamadığı için onay sorulur; `power_off` verilmezse düğme görünmez. AC, USB ve DC 12V düğmeleri anahtarı açıp kapatır; açıkken mavi olur. Giriş, çıkış, yüzde, sıcaklık ve süre kutularına dokununca more-info açılır. Halkanın altında şarj olurken "dolmasına", boşalırken "kalan" süre yazar; alttaki iki süre kutusu (dolmasına / boşalmasına) her zaman görünür, halkadakiyle aynı olan yeşil vurgulanır. Pil yüzdesi %50 altında turuncu, %20 altında kırmızı olur. Cihaz kapalı ya da ulaşılamıyorsa kart soluklaşır ve uyarı çıkar. Süre sensörleri saat cinsinden varsayılır (birim `min` ya da `s` ise ona göre okunur).
 
 ---
 
@@ -481,4 +481,5 @@ Davranış: `power_off` verilmişse üstteki GÜÇ düğmesine dokununca onay ku
 | `temp-humidity-kart.yaml` | Sıcaklık ve nem kartı örneği (kart + plan popup) |
 | `power-station-card.js` | Güç istasyonu kartı ve editörü |
 | `power-station-kart.yaml` | Güç istasyonu kartı örneği |
+| `power-station-picture-kart.yaml` | Güç istasyonu için picture-elements küçük etiketleri (A cihaz, B hap, C mini kart; kapalı durumu dahil) |
 | `ups.html`, `picture_frame.html` | Eski HTML sayfaları (kartlarla değiştirildi) |
