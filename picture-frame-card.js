@@ -1,13 +1,13 @@
 /*
- * picture-frame-card — ESP32 fotoğraf çerçevesi yönetimi (Fotoğraflar / Kontroller / Özel Günler / Sistem).   v6
+ * picture-frame-card — ESP32 fotoğraf çerçevesi yönetimi (Fotoğraflar / Kontroller / Özel Günler / Sistem / Melodiler / Tavla / Amiral).   v9
  * picture_frame.html dosyasının dashboard kartı hâli (v2: + Özel Günler sekmesi). Kurulum:
  *   /config/www/community/picture-frame-card/picture-frame-card.js
  *   Kaynak: /local/community/picture-frame-card/picture-frame-card.js (JavaScript module)
  * Kullanım: type: custom:picture-frame-card   (seçenekler için picture-frame-kart.yaml)
  * Evde doğrudan çerçeveye, dışarıda Home Assistant (shell_command) üzerinden bağlanır; "mode: auto" ikisini kendisi seçer.
  */
-const CSS = "\n    * { box-sizing: border-box; }\n    body { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; background: #f5f7fa; color: #1e293b; margin: 0; padding: 16px; }\n    .wrap { max-width: 760px; margin: 0 auto; }\n    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }\n    .tab { flex: 1; padding: 11px; border: none; border-radius: 10px; background: #e2e8f0; color: #334155; font-size: 15px; font-weight: 600; cursor: pointer; }\n    .tab.active { background: #2563eb; color: #fff; }\n    .card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 2px 8px rgba(0,0,0,.06); margin-bottom: 14px; }\n    h2 { font-size: 16px; margin: 0 0 12px; }\n    .upload-box { border: 2px dashed #cbd5e1; border-radius: 12px; padding: 22px 16px; text-align: center; cursor: pointer; display: block; margin-bottom: 14px; }\n    .upload-box:hover { border-color: #2563eb; }\n    #edCanvas { width: 100%; aspect-ratio: 800/480; border-radius: 10px; background: #000; touch-action: none; cursor: grab; display: block; }\n    #edCanvas.drag { cursor: grabbing; }\n    .edbtns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }\n    .ctl.sm { padding: 6px 0; }\n    .ctl.sm .nm { flex: 0 0 92px; font-size: 13px; }\n    .thumb.over { outline: 3px solid #2563eb; }\n    .thumb .badge { position: absolute; top: 6px; left: 6px; min-width: 26px; padding: 3px 7px; border-radius: 13px; background: rgba(15,23,42,.88); color: #fff; font-size: 12px; font-weight: 700; text-align: center; }\n    .thumb .mv { position: absolute; bottom: 22px; width: 30px; height: 30px; border-radius: 50%; border: none; background: rgba(37,99,235,.92); color: #fff; font-size: 13px; cursor: pointer; }\n    .thumb .mv.l { left: 6px; } .thumb .mv.r { right: 6px; }\n    .grid.sorting .thumb { cursor: grab; }\n    button.btn { padding: 11px 14px; border: none; border-radius: 10px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }\n    button.btn.full { width: 100%; }\n    button.btn.ghost { background: #e2e8f0; color: #334155; }\n    button.btn.danger { background: #dc2626; }\n    button.btn.small { padding: 7px 10px; font-size: 13px; border-radius: 8px; }\n    button:disabled { background: #94a3b8 !important; color: #fff !important; cursor: not-allowed; }\n    .status { margin-top: 10px; font-size: 13px; text-align: center; color: #475569; min-height: 18px; }\n    .status.err { color: #b91c1c; }\n    .status.ok { color: #15803d; }\n    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }\n    .thumb { position: relative; border-radius: 10px; overflow: hidden; background: #0f172a; aspect-ratio: 800/480; }\n    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }\n    .thumb .name { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px; font-size: 11px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.75)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .thumb .del { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 50%; border: none; background: rgba(220,38,38,.92); color: #fff; font-size: 16px; cursor: pointer; }\n    .row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }\n    .row:last-child { border-bottom: none; }\n    .row .info { flex: 1; min-width: 0; }\n    .row .t { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .row .s { font-size: 12px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .row .acts { display: flex; gap: 6px; flex-shrink: 0; }\n    .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }\n    .form label { font-size: 12px; color: #475569; display: block; margin-bottom: 3px; }\n    .form .full { grid-column: 1 / -1; }\n    input[type=text], input[type=number], select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; }\n    .hint { font-size: 12px; color: #64748b; margin-top: 4px; }\n    .muted { color: #64748b; font-size: 13px; }\n    .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }\n    .hidden { display: none !important; }\n    .stat { padding: 10px 0; border-bottom: 1px solid #e2e8f0; cursor: pointer; }\n    .stat:last-child { border-bottom: none; }\n    .stat .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }\n    .stat .nm { font-weight: 600; font-size: 14px; }\n    .stat .val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }\n    .stat .sub { font-size: 12px; color: #64748b; margin-top: 4px; }\n    .meter { height: 8px; border-radius: 4px; background: #e2e8f0; overflow: hidden; }\n    .meter > i { display: block; height: 100%; width: 0; background: #22c55e; transition: width .4s, background .4s; }\n    .ctl { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }\n    .ctl:last-child { border-bottom: none; }\n    .ctl .nm { flex: 0 0 150px; font-weight: 600; font-size: 14px; }\n    .ctl input[type=range] { flex: 1; }\n    .ctl select { flex: 1; }\n    .ctl .v { width: 52px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }\n  ";
-const HTML = "<div class=\"wrap\">\n  <div class=\"tabs\">\n    <button class=\"tab active\" id=\"tabPhotos\">Fotoğraflar</button>\n    <button class=\"tab\" id=\"tabCtrl\">Kontroller</button>\n    <button class=\"tab\" id=\"tabDays\">Özel Günler</button>\n    <button class=\"tab\" id=\"tabSys\">Sistem</button>\n  </div>\n\n  <!-- ============================ FOTOĞRAFLAR ============================ -->\n  <div id=\"paneP\">\n    <div class=\"card\">\n      <h2>Yeni fotoğraf</h2>\n      <label class=\"upload-box\" for=\"fileInput\">\n        <strong>Fotoğraf Seç veya Çek</strong><br />\n        <span style=\"font-size:12px;color:#64748b;\">Seçtikten sonra kırpıp yakınlaştırabilirsiniz; 800x480 boyutuna otomatik getirilir</span>\n        <input type=\"file\" id=\"fileInput\" accept=\"image/*\" hidden />\n      </label>\n\n      <div id=\"imgEditor\" class=\"hidden\">\n        <canvas id=\"edCanvas\" width=\"800\" height=\"480\"></canvas>\n        <div class=\"hint\" style=\"text-align:center\">Sürükleyerek konumlandırın · fare tekerleği / iki parmakla yakınlaştırın. Gördüğünüz kadraj çerçevede de aynen görünür.</div>\n        <div class=\"edbtns\">\n          <button class=\"btn small ghost\" id=\"edRotL\">⟲ Sola</button>\n          <button class=\"btn small ghost\" id=\"edRotR\">⟳ Sağa</button>\n          <button class=\"btn small ghost\" id=\"edFlip\">⇋ Çevir</button>\n          <button class=\"btn small ghost\" id=\"edFill\">Doldur</button>\n          <button class=\"btn small ghost\" id=\"edFit\">Sığdır</button>\n          <button class=\"btn small ghost\" id=\"edReset\">Sıfırla</button>\n          <button class=\"btn small ghost\" id=\"edCancelImg\">Vazgeç</button>\n        </div>\n        <div class=\"ctl sm\"><div class=\"nm\">Yakınlaştır</div><input type=\"range\" id=\"edZoom\" min=\"50\" max=\"400\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edZoomV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Parlaklık</div><input type=\"range\" id=\"edBr\" min=\"50\" max=\"150\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edBrV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Kontrast</div><input type=\"range\" id=\"edCt\" min=\"50\" max=\"150\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edCtV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Doygunluk</div><input type=\"range\" id=\"edSat\" min=\"0\" max=\"200\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edSatV\">%100</div></div>\n      </div>\n      <button class=\"btn full\" id=\"sendBtn\" disabled style=\"margin-top:10px\">Çerçeveye Gönder</button>\n      <div class=\"status\" id=\"upStatus\"></div>\n    </div>\n\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Çerçevedeki fotoğraflar <span class=\"muted\" id=\"photoCount\"></span></h2>\n        <div style=\"display:flex;gap:6px\">\n          <button class=\"btn small danger\" id=\"delCurBtn\" title=\"Çerçevede şu an görünen fotoğrafı siler\">Aktifi sil</button>\n          <button class=\"btn small ghost\" id=\"sortBtn\">Sırala</button>\n          <button class=\"btn small ghost\" id=\"refreshBtn\">Yenile</button>\n        </div>\n      </div>\n      <div id=\"sortBar\" class=\"hidden\" style=\"margin-bottom:10px\">\n        <div class=\"edbtns\" style=\"margin-top:0\">\n          <button class=\"btn small ghost\" id=\"sortShuffle\">Karıştır</button>\n          <button class=\"btn small ghost\" id=\"sortReverse\">Ters çevir</button>\n          <button class=\"btn small ghost\" id=\"sortAz\">A → Z</button>\n          <button class=\"btn small ghost\" id=\"sortDefault\">Varsayılan</button>\n          <button class=\"btn small\" id=\"sortSave\" disabled>Sırayı kaydet</button>\n        </div>\n        <div class=\"hint\">Fotoğrafları sürükleyin veya ◀ ▶ ile taşıyın; çerçevede bu sırayla gösterilir. Yeni yüklenenler sona eklenir. \"Varsayılan\" yükleme sırasına döndürür.</div>\n      </div>\n      <div class=\"grid\" id=\"photoGrid\"></div>\n      <div class=\"status\" id=\"listStatus\"></div>\n    </div>\n  </div>\n\n  <!-- ============================ KONTROLLER ============================ -->\n  <div id=\"paneC\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Kartlar <span class=\"muted\" id=\"cardCount\"></span></h2>\n        <button class=\"btn small\" id=\"addBtn\">+ Kart ekle</button>\n      </div>\n      <div id=\"cardList\"></div>\n      <div class=\"status\" id=\"cfgStatus\"></div>\n      <button class=\"btn full\" id=\"saveCfgBtn\" disabled style=\"margin-top:10px\">Kaydet ve çerçeveyi yeniden başlat</button>\n      <div class=\"hint\" style=\"text-align:center\">Kaydedince çerçeve ~10 sn içinde yeniden başlar ve yeni kartları yükler.</div>\n    </div>\n\n    <div class=\"card hidden\" id=\"editor\">\n      <h2 id=\"editorTitle\">Kart</h2>\n      <div class=\"form\">\n        <div class=\"full\">\n          <label>Home Assistant varlığı (yazarak arayın)</label>\n          <input type=\"text\" id=\"fEntity\" list=\"entityList\" placeholder=\"light.salon\" autocomplete=\"off\" />\n          <datalist id=\"entityList\"></datalist>\n          <div class=\"hint\" id=\"entityState\"></div>\n        </div>\n        <div><label>Kart adı</label><input type=\"text\" id=\"fName\" maxlength=\"40\" /></div>\n        <div><label>Simge</label><select id=\"fIcon\"></select></div>\n        <div>\n          <label>Tür</label>\n          <select id=\"fKind\">\n            <option value=\"toggle\">Aç / Kapat (durum gösterir)</option>\n            <option value=\"call\">Tek dokunuşluk (sahne, betik, düğme)</option>\n            <option value=\"show\">Sadece göster (sensör vb.)</option>\n          </select>\n        </div>\n        <div><label>HA hizmeti</label><input type=\"text\" id=\"fSvc\" placeholder=\"light.toggle\" /></div>\n        <div><label>Öznitelik (isteğe bağlı)</label><input type=\"text\" id=\"fAttr\" placeholder=\"current_temperature\" /></div>\n        <div><label>Birim (isteğe bağlı)</label><input type=\"text\" id=\"fUnit\" maxlength=\"8\" placeholder=\"°C\" /></div>\n        <div class=\"full\">\n          <label style=\"display:flex;gap:8px;align-items:center;font-size:13px;color:#1e293b\">\n            <input type=\"checkbox\" id=\"fLong\" /> Yanlışlıkla basılmasın: yalnızca basılı tutunca çalışsın (kapı, garaj vb.)\n          </label>\n        </div>\n      </div>\n      <div class=\"status\" id=\"edStatus\"></div>\n      <div style=\"display:flex;gap:8px;margin-top:10px\">\n        <button class=\"btn\" id=\"edOk\" style=\"flex:1\">Tamam</button>\n        <button class=\"btn ghost\" id=\"edCancel\" style=\"flex:1\">Vazgeç</button>\n      </div>\n    </div>\n  </div>\n\n  <!-- ============================ ÖZEL GÜNLER ============================ -->\n  <div id=\"paneD\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Özel günler <span class=\"muted\" id=\"dayCount\"></span></h2>\n        <button class=\"btn small\" id=\"dayAddBtn\">+ Gün ekle</button>\n      </div>\n      <div class=\"hint\" style=\"margin:0 0 10px\">Çerçeve her gün sabah 08:00'de o günün kutlamasını tam ekran gösterir (ekran kapalıysa açar). \"Teşekkürler\" düğmesine basılana kadar ekranda kalır; kapatılan kutlama aynı gün tekrar çıkmaz.</div>\n      <div id=\"dayList\"></div>\n      <button class=\"btn full\" id=\"daySaveBtn\" disabled style=\"margin-top:12px\">Çerçeveye kaydet</button>\n      <div class=\"status\" id=\"dayStatus\"></div>\n    </div>\n\n    <div class=\"card hidden\" id=\"dayEditor\">\n      <h2 id=\"dayEdTitle\">Yeni gün</h2>\n      <div class=\"form\">\n        <div class=\"full\"><label>Tür</label><select id=\"dType\"></select></div>\n        <div id=\"dNameBox\"><label id=\"dNameLbl\">İsim (isteğe bağlı)</label><input type=\"text\" id=\"dName\" maxlength=\"24\" /></div>\n        <div id=\"dHeadBox\"><label>Başlık (isteğe bağlı)</label><input type=\"text\" id=\"dHead\" maxlength=\"40\" /></div>\n        <div class=\"full\" id=\"dDateBox\">\n          <label>Tarih</label>\n          <div style=\"display:flex;gap:8px\">\n            <select id=\"dDay\" style=\"flex:1\"></select>\n            <select id=\"dMon\" style=\"flex:2\"></select>\n            <input type=\"number\" id=\"dYear\" placeholder=\"Yıl (isteğe bağlı)\" min=\"1900\" max=\"2100\" style=\"flex:2\" />\n          </div>\n          <div class=\"hint\" id=\"dDateHint\">Yıl yazarsanız ekranda yaş / kaçıncı yıl dönümü olduğu da görünür.</div>\n        </div>\n        <div class=\"full\">\n          <label>Mesaj (boşsa hazır mesaj kullanılır) <span class=\"muted\" id=\"dMsgCnt\"></span></label>\n          <textarea id=\"dMsg\" rows=\"3\" maxlength=\"150\" style=\"width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;font-family:inherit\"></textarea>\n        </div>\n      </div>\n      <div class=\"hint\" style=\"margin-top:10px\">Önizleme (çerçevedeki görünümün yaklaşık hali; çerçevede simgeler hareketli süzülür):</div>\n      <div id=\"dPrev\" style=\"position:relative;overflow:hidden;border-radius:10px;aspect-ratio:800/480;margin-top:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px\">\n        <span id=\"dPrevFl\" style=\"position:absolute;inset:0;pointer-events:none\"></span>\n        <div id=\"dPrevHero\" style=\"display:flex;gap:18px;align-items:center;z-index:1;line-height:0\"></div>\n        <div id=\"dPrevHead\" style=\"font-weight:700;color:#fff;text-align:center;z-index:1\"></div>\n        <div id=\"dPrevSub\" style=\"text-align:center;z-index:1;font-size:13px\"></div>\n        <div id=\"dPrevMsg\" style=\"text-align:center;max-width:82%;z-index:1;font-size:13px\"></div>\n        <div id=\"dPrevBtn\" style=\"margin-top:4px;padding:8px 26px;border-radius:12px;font-weight:600;font-size:14px;z-index:1\">Teşekkürler</div>\n      </div>\n      <div class=\"edbtns\" style=\"margin-top:12px\">\n        <button class=\"btn\" id=\"dOk\">Tamam</button>\n        <button class=\"btn ghost\" id=\"dTest\">Çerçevede önizle</button>\n        <button class=\"btn ghost\" id=\"dCancel\">İptal</button>\n      </div>\n      <div class=\"status\" id=\"dEdStatus\"></div>\n    </div>\n  </div>\n\n  <!-- ============================ SİSTEM ============================ -->\n  <div id=\"paneS\" class=\"hidden\">\n    <div class=\"card\">\n      <h2>Sistem durumu <span class=\"muted\" style=\"font-weight:400\">· geçmiş grafiği için bir satıra dokunun</span></h2>\n      <div id=\"sysStats\"></div>\n      <div class=\"status\" id=\"sysNote\"></div>\n    </div>\n    <div class=\"card\">\n      <h2>Ayarlar</h2>\n      <div class=\"ctl\">\n        <div class=\"nm\">Slayt süresi</div>\n        <select id=\"sysPeriod\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Ekran parlaklığı</div>\n        <input type=\"range\" id=\"sysBright\" min=\"10\" max=\"100\" step=\"5\" value=\"100\" />\n        <div class=\"v\" id=\"sysBrightV\">%100</div>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Aktif ekran <span class=\"muted\" style=\"font-weight:400\">· şu an gösterilen</span></div>\n        <select id=\"sysScreen\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Açılış ekranı <span class=\"muted\" style=\"font-weight:400\">· açılışta ve boşta dönülen</span></div>\n        <select id=\"sysDefScreen\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Çerçeve</div>\n        <button class=\"btn danger\" id=\"sysRestart\">Yeniden başlat</button>\n      </div>\n      <div class=\"status\" id=\"sysCtlStatus\"></div>\n    </div>\n    <div class=\"card\">\n      <h2>Uçak radarı haritası</h2>\n      <div class=\"muted\" style=\"margin-bottom:8px\">Çerçevedeki radar ekranının \"Harita\" görünümü için arka plan oluşturur ve çerçeveye yükler (bir kez yeterli). Merkez evinizin konumudur.</div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Merkez (enlem, boylam)</div>\n        <input type=\"number\" id=\"mapLat\" step=\"0.0001\" placeholder=\"enlem\" />\n        <input type=\"number\" id=\"mapLon\" step=\"0.0001\" placeholder=\"boylam\" />\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Yarıçap (km)</div>\n        <input type=\"number\" id=\"mapR\" min=\"5\" max=\"400\" step=\"1\" value=\"50\" />\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Harita stili</div>\n        <select id=\"mapStyle\">\n          <option value=\"dark\">Koyu gri (şehir adlı) - önerilen</option>\n          <option value=\"darknl\">Koyu gri (etiketsiz)</option>\n          <option value=\"street\">Renkli sokak haritası (Esri) - canlı</option>\n          <option value=\"topo\">Renkli arazi / topoğrafya (Esri) - canlı</option>\n          <option value=\"satlbl\">Uydu + yer adları (Esri) - canlı</option>\n          <option value=\"sat\">Uydu (Esri)</option>\n          <option value=\"osm\">Standart (OpenStreetMap)</option>\n        </select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Karartma</div>\n        <input type=\"range\" id=\"mapDim\" min=\"0\" max=\"70\" step=\"5\" value=\"0\" />\n        <div class=\"v\" id=\"mapDimV\">%0</div>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Canlılık (renk doygunluğu)</div>\n        <input type=\"range\" id=\"mapVib\" min=\"0\" max=\"100\" step=\"5\" value=\"0\" />\n        <div class=\"v\" id=\"mapVibV\">%0</div>\n      </div>\n      <div style=\"text-align:center;margin:10px 0\"><canvas id=\"mapCv\" width=\"376\" height=\"376\" style=\"width:260px;height:260px;border-radius:50%;background:#0b1220\"></canvas></div>\n      <div style=\"display:flex;gap:8px\">\n        <button class=\"btn ghost\" id=\"mapPreview\" style=\"flex:1\">Önizle</button>\n        <button class=\"btn\" id=\"mapSend\" style=\"flex:1\">Çerçeveye yükle</button>\n      </div>\n      <div class=\"status\" id=\"mapStatus\"></div>\n      <div class=\"muted\" style=\"margin-top:6px;font-size:12px\">Yarıçap, Home Assistant otomasyonundaki değerle (50) aynı olmalı; farklı yarıçap için yeniden oluşturup yükleyin. Harita verileri: Esri, HERE, Garmin, © OpenStreetMap katkıcıları.</div>\n    </div>\n  </div>\n\n  <div class=\"card\" style=\"padding:12px\">\n    <div class=\"muted\" style=\"margin-bottom:6px\">Çerçeve bağlantısı</div>\n    <div style=\"display:flex;gap:8px\">\n      <input type=\"text\" id=\"frameUrl\" />\n      <select id=\"modeSel\" style=\"max-width:190px\">\n        <option value=\"auto\">Otomatik</option>\n        <option value=\"direct\">Doğrudan (ev ağı)</option>\n        <option value=\"ha\">HA üzerinden (uzaktan)</option>\n      </select>\n      <button class=\"btn small ghost\" id=\"saveUrl\">Kaydet</button>\n    </div>\n    <div class=\"hint\" id=\"connHint\"></div>\n  </div>\n</div>";
+const CSS = "\n    * { box-sizing: border-box; }\n    body { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; background: #f5f7fa; color: #1e293b; margin: 0; padding: 16px; }\n    .wrap { max-width: 760px; margin: 0 auto; }\n    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }\n    .tab { flex: 1; padding: 11px 4px; border: none; border-radius: 10px; background: #e2e8f0; color: #334155; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }\n    @media (max-width: 560px) { .tab { flex: 1 1 calc(33% - 6px); font-size: 13px; padding: 10px 2px; } }\n    .tab.active { background: #2563eb; color: #fff; }\n    .card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 2px 8px rgba(0,0,0,.06); margin-bottom: 14px; }\n    h2 { font-size: 16px; margin: 0 0 12px; }\n    .upload-box { border: 2px dashed #cbd5e1; border-radius: 12px; padding: 22px 16px; text-align: center; cursor: pointer; display: block; margin-bottom: 14px; }\n    .upload-box:hover { border-color: #2563eb; }\n    #edCanvas { width: 100%; aspect-ratio: 800/480; border-radius: 10px; background: #000; touch-action: none; cursor: grab; display: block; }\n    #edCanvas.drag { cursor: grabbing; }\n    .edbtns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }\n    .ctl.sm { padding: 6px 0; }\n    .ctl.sm .nm { flex: 0 0 92px; font-size: 13px; }\n    .thumb.over { outline: 3px solid #2563eb; }\n    .thumb .badge { position: absolute; top: 6px; left: 6px; min-width: 26px; padding: 3px 7px; border-radius: 13px; background: rgba(15,23,42,.88); color: #fff; font-size: 12px; font-weight: 700; text-align: center; }\n    .thumb .mv { position: absolute; bottom: 22px; width: 30px; height: 30px; border-radius: 50%; border: none; background: rgba(37,99,235,.92); color: #fff; font-size: 13px; cursor: pointer; }\n    .thumb .mv.l { left: 6px; } .thumb .mv.r { right: 6px; }\n    .grid.sorting .thumb { cursor: grab; }\n    button.btn { padding: 11px 14px; border: none; border-radius: 10px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }\n    button.btn.full { width: 100%; }\n    button.btn.ghost { background: #e2e8f0; color: #334155; }\n    button.btn.danger { background: #dc2626; }\n    button.btn.small { padding: 7px 10px; font-size: 13px; border-radius: 8px; }\n    button:disabled { background: #94a3b8 !important; color: #fff !important; cursor: not-allowed; }\n    .status { margin-top: 10px; font-size: 13px; text-align: center; color: #475569; min-height: 18px; }\n    .status.err { color: #b91c1c; }\n    .status.ok { color: #15803d; }\n    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }\n    .thumb { position: relative; border-radius: 10px; overflow: hidden; background: #0f172a; aspect-ratio: 800/480; }\n    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }\n    .thumb .name { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px; font-size: 11px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.75)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .thumb .del { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 50%; border: none; background: rgba(220,38,38,.92); color: #fff; font-size: 16px; cursor: pointer; }\n    .row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }\n    .row:last-child { border-bottom: none; }\n    .row .info { flex: 1; min-width: 0; }\n    .row .t { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .row .s { font-size: 12px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .row .acts { display: flex; gap: 6px; flex-shrink: 0; }\n    .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }\n    .form label { font-size: 12px; color: #475569; display: block; margin-bottom: 3px; }\n    .form .full { grid-column: 1 / -1; }\n    input[type=text], input[type=number], select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; }\n    .hint { font-size: 12px; color: #64748b; margin-top: 4px; }\n    .muted { color: #64748b; font-size: 13px; }\n    .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }\n    .hidden { display: none !important; }\n    .stat { padding: 10px 0; border-bottom: 1px solid #e2e8f0; cursor: pointer; }\n    .stat:last-child { border-bottom: none; }\n    .stat .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }\n    .stat .nm { font-weight: 600; font-size: 14px; }\n    .stat .val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }\n    .stat .sub { font-size: 12px; color: #64748b; margin-top: 4px; }\n    .meter { height: 8px; border-radius: 4px; background: #e2e8f0; overflow: hidden; }\n    .meter > i { display: block; height: 100%; width: 0; background: #22c55e; transition: width .4s, background .4s; }\n    .ctl { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }\n    .ctl:last-child { border-bottom: none; }\n    .ctl .nm { flex: 0 0 150px; font-weight: 600; font-size: 14px; }\n    .ctl input[type=range] { flex: 1; }\n    .ctl select { flex: 1; }\n    .ctl .v { width: 52px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }\n\n    .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 52px; max-height: 176px; overflow-y: auto; padding: 8px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; margin: 6px 0 10px; align-content: flex-start; }\n    .chip { display: flex; flex-direction: column; align-items: center; min-width: 46px; padding: 5px 6px; border: 2px solid transparent; border-radius: 8px; background: #e0e7ff; color: #1e293b; cursor: pointer; font-family: inherit; line-height: 1.2; }\n    .chip b { font-size: 13px; } .chip i { font-size: 10px; font-style: normal; color: #475569; }\n    .chip.rest { background: #e2e8f0; } .chip.sel { border-color: #2563eb; background: #dbeafe; }\n    .seg { display: flex; gap: 4px; flex-wrap: wrap; }\n    .seg button { flex: 1; min-width: 42px; padding: 9px 4px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #334155; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }\n    .seg button.on { background: #2563eb; border-color: #2563eb; color: #fff; }\n    .piano { position: relative; height: 150px; margin: 10px 0 12px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }\n    .piano button { padding: 0; font-family: inherit; }\n    .piano .wk { position: absolute; top: 0; height: 100%; border: 1px solid #94a3b8; border-radius: 0 0 8px 8px; background: #fff; color: #64748b; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; }\n    .piano .wk:active { background: #dbeafe; }\n    .piano .wk:disabled { background: #e2e8f0; cursor: not-allowed; }\n    .piano .bk { position: absolute; top: 0; height: 62%; border: 0; border-radius: 0 0 6px 6px; background: #0f172a; cursor: pointer; z-index: 2; }\n    .piano .bk:active { background: #475569; }\n    textarea.mono { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; }\n\n    #tvBoard svg { width: 100%; height: auto; display: block; user-select: none; -webkit-user-select: none; touch-action: manipulation; }\n    .tvdie { width: 46px; height: 46px; border-radius: 10px; background: #fff; border: 1px solid #cbd5e1; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: #0f172a; }\n    .tvdie.off { opacity: .3; }\n    .tvrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }\n\n    #amOpp svg, #amOwn svg { width: 100%; height: auto; display: block; user-select: none; -webkit-user-select: none; touch-action: manipulation; }\n    #amOwn { max-width: 300px; }\n    .amgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }\n    @media (min-width: 640px) { .amgrid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; } }\n    .amship { display: inline-block; padding: 3px 9px; border-radius: 12px; background: #e2e8f0; color: #334155; font-size: 12px; margin: 2px 4px 2px 0; }\n    .amship.dead { background: #fecaca; color: #7f1d1d; text-decoration: line-through; }\n    ";
+const HTML = "<div class=\"wrap\">\n  <div class=\"tabs\">\n    <button class=\"tab active\" id=\"tabPhotos\">Fotoğraflar</button>\n    <button class=\"tab\" id=\"tabCtrl\">Kontroller</button>\n    <button class=\"tab\" id=\"tabDays\">Özel Günler</button>\n    <button class=\"tab\" id=\"tabSys\">Sistem</button>\n    <button class=\"tab\" id=\"tabMel\">Melodiler</button>\n    <button class=\"tab\" id=\"tabTv\">Tavla</button>\n    <button class=\"tab\" id=\"tabAm\">Amiral</button>\n  </div>\n\n  <!-- ============================ FOTOĞRAFLAR ============================ -->\n  <div id=\"paneP\">\n    <div class=\"card\">\n      <h2>Yeni fotoğraf</h2>\n      <label class=\"upload-box\" for=\"fileInput\">\n        <strong>Fotoğraf Seç veya Çek</strong><br />\n        <span style=\"font-size:12px;color:#64748b;\">Seçtikten sonra kırpıp yakınlaştırabilirsiniz; 800x480 boyutuna otomatik getirilir</span>\n        <input type=\"file\" id=\"fileInput\" accept=\"image/*\" hidden />\n      </label>\n\n      <div id=\"imgEditor\" class=\"hidden\">\n        <canvas id=\"edCanvas\" width=\"800\" height=\"480\"></canvas>\n        <div class=\"hint\" style=\"text-align:center\">Sürükleyerek konumlandırın · fare tekerleği / iki parmakla yakınlaştırın. Gördüğünüz kadraj çerçevede de aynen görünür.</div>\n        <div class=\"edbtns\">\n          <button class=\"btn small ghost\" id=\"edRotL\">⟲ Sola</button>\n          <button class=\"btn small ghost\" id=\"edRotR\">⟳ Sağa</button>\n          <button class=\"btn small ghost\" id=\"edFlip\">⇋ Çevir</button>\n          <button class=\"btn small ghost\" id=\"edFill\">Doldur</button>\n          <button class=\"btn small ghost\" id=\"edFit\">Sığdır</button>\n          <button class=\"btn small ghost\" id=\"edReset\">Sıfırla</button>\n          <button class=\"btn small ghost\" id=\"edCancelImg\">Vazgeç</button>\n        </div>\n        <div class=\"ctl sm\"><div class=\"nm\">Yakınlaştır</div><input type=\"range\" id=\"edZoom\" min=\"50\" max=\"400\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edZoomV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Parlaklık</div><input type=\"range\" id=\"edBr\" min=\"50\" max=\"150\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edBrV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Kontrast</div><input type=\"range\" id=\"edCt\" min=\"50\" max=\"150\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edCtV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Doygunluk</div><input type=\"range\" id=\"edSat\" min=\"0\" max=\"200\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edSatV\">%100</div></div>\n      </div>\n      <button class=\"btn full\" id=\"sendBtn\" disabled style=\"margin-top:10px\">Çerçeveye Gönder</button>\n      <div class=\"status\" id=\"upStatus\"></div>\n    </div>\n\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Çerçevedeki fotoğraflar <span class=\"muted\" id=\"photoCount\"></span></h2>\n        <div style=\"display:flex;gap:6px\">\n          <button class=\"btn small danger\" id=\"delCurBtn\" title=\"Çerçevede şu an görünen fotoğrafı siler\">Aktifi sil</button>\n          <button class=\"btn small ghost\" id=\"sortBtn\">Sırala</button>\n          <button class=\"btn small ghost\" id=\"refreshBtn\">Yenile</button>\n        </div>\n      </div>\n      <div id=\"sortBar\" class=\"hidden\" style=\"margin-bottom:10px\">\n        <div class=\"edbtns\" style=\"margin-top:0\">\n          <button class=\"btn small ghost\" id=\"sortShuffle\">Karıştır</button>\n          <button class=\"btn small ghost\" id=\"sortReverse\">Ters çevir</button>\n          <button class=\"btn small ghost\" id=\"sortAz\">A → Z</button>\n          <button class=\"btn small ghost\" id=\"sortDefault\">Varsayılan</button>\n          <button class=\"btn small\" id=\"sortSave\" disabled>Sırayı kaydet</button>\n        </div>\n        <div class=\"hint\">Fotoğrafları sürükleyin veya ◀ ▶ ile taşıyın; çerçevede bu sırayla gösterilir. Yeni yüklenenler sona eklenir. \"Varsayılan\" yükleme sırasına döndürür.</div>\n      </div>\n      <div class=\"grid\" id=\"photoGrid\"></div>\n      <div class=\"status\" id=\"listStatus\"></div>\n    </div>\n  </div>\n\n  <!-- ============================ KONTROLLER ============================ -->\n  <div id=\"paneC\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Kartlar <span class=\"muted\" id=\"cardCount\"></span></h2>\n        <button class=\"btn small\" id=\"addBtn\">+ Kart ekle</button>\n      </div>\n      <div id=\"cardList\"></div>\n      <div class=\"status\" id=\"cfgStatus\"></div>\n      <button class=\"btn full\" id=\"saveCfgBtn\" disabled style=\"margin-top:10px\">Kaydet ve çerçeveyi yeniden başlat</button>\n      <div class=\"hint\" style=\"text-align:center\">Kaydedince çerçeve ~10 sn içinde yeniden başlar ve yeni kartları yükler.</div>\n    </div>\n\n    <div class=\"card hidden\" id=\"editor\">\n      <h2 id=\"editorTitle\">Kart</h2>\n      <div class=\"form\">\n        <div class=\"full\">\n          <label>Home Assistant varlığı (yazarak arayın)</label>\n          <input type=\"text\" id=\"fEntity\" list=\"entityList\" placeholder=\"light.salon\" autocomplete=\"off\" />\n          <datalist id=\"entityList\"></datalist>\n          <div class=\"hint\" id=\"entityState\"></div>\n        </div>\n        <div><label>Kart adı</label><input type=\"text\" id=\"fName\" maxlength=\"40\" /></div>\n        <div><label>Simge</label><select id=\"fIcon\"></select></div>\n        <div>\n          <label>Tür</label>\n          <select id=\"fKind\">\n            <option value=\"toggle\">Aç / Kapat (durum gösterir)</option>\n            <option value=\"call\">Tek dokunuşluk (sahne, betik, düğme)</option>\n            <option value=\"show\">Sadece göster (sensör vb.)</option>\n          </select>\n        </div>\n        <div><label>HA hizmeti</label><input type=\"text\" id=\"fSvc\" placeholder=\"light.toggle\" /></div>\n        <div><label>Öznitelik (isteğe bağlı)</label><input type=\"text\" id=\"fAttr\" placeholder=\"current_temperature\" /></div>\n        <div><label>Birim (isteğe bağlı)</label><input type=\"text\" id=\"fUnit\" maxlength=\"8\" placeholder=\"°C\" /></div>\n        <div class=\"full\">\n          <label style=\"display:flex;gap:8px;align-items:center;font-size:13px;color:#1e293b\">\n            <input type=\"checkbox\" id=\"fLong\" /> Yanlışlıkla basılmasın: yalnızca basılı tutunca çalışsın (kapı, garaj vb.)\n          </label>\n        </div>\n      </div>\n      <div class=\"status\" id=\"edStatus\"></div>\n      <div style=\"display:flex;gap:8px;margin-top:10px\">\n        <button class=\"btn\" id=\"edOk\" style=\"flex:1\">Tamam</button>\n        <button class=\"btn ghost\" id=\"edCancel\" style=\"flex:1\">Vazgeç</button>\n      </div>\n    </div>\n  </div>\n\n  <!-- ============================ ÖZEL GÜNLER ============================ -->\n  <div id=\"paneD\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Özel günler <span class=\"muted\" id=\"dayCount\"></span></h2>\n        <button class=\"btn small\" id=\"dayAddBtn\">+ Gün ekle</button>\n      </div>\n      <div class=\"hint\" style=\"margin:0 0 10px\">Çerçeve her gün sabah 08:00'de o günün kutlamasını tam ekran gösterir (ekran kapalıysa açar). \"Teşekkürler\" düğmesine basılana kadar ekranda kalır; kapatılan kutlama aynı gün tekrar çıkmaz.</div>\n      <div id=\"dayList\"></div>\n      <button class=\"btn full\" id=\"daySaveBtn\" disabled style=\"margin-top:12px\">Çerçeveye kaydet</button>\n      <div class=\"status\" id=\"dayStatus\"></div>\n    </div>\n\n    <div class=\"card hidden\" id=\"dayEditor\">\n      <h2 id=\"dayEdTitle\">Yeni gün</h2>\n      <div class=\"form\">\n        <div class=\"full\"><label>Tür</label><select id=\"dType\"></select></div>\n        <div id=\"dNameBox\"><label id=\"dNameLbl\">İsim (isteğe bağlı)</label><input type=\"text\" id=\"dName\" maxlength=\"24\" /></div>\n        <div id=\"dHeadBox\"><label>Başlık (isteğe bağlı)</label><input type=\"text\" id=\"dHead\" maxlength=\"40\" /></div>\n        <div class=\"full\" id=\"dDateBox\">\n          <label>Tarih</label>\n          <div style=\"display:flex;gap:8px\">\n            <select id=\"dDay\" style=\"flex:1\"></select>\n            <select id=\"dMon\" style=\"flex:2\"></select>\n            <input type=\"number\" id=\"dYear\" placeholder=\"Yıl (isteğe bağlı)\" min=\"1900\" max=\"2100\" style=\"flex:2\" />\n          </div>\n          <div class=\"hint\" id=\"dDateHint\">Yıl yazarsanız ekranda yaş / kaçıncı yıl dönümü olduğu da görünür.</div>\n        </div>\n        <div class=\"full\">\n          <label>Kutlama melodisi</label>\n          <div style=\"display:flex;gap:8px\"><select id=\"dSnd\" style=\"flex:1\"></select><button class=\"btn small ghost\" id=\"dSndPlay\">Çal</button></div>\n          <div class=\"hint\">Melodileri \"Melodiler\" sekmesinde oluşturabilirsiniz. Çerçevede \"Ses\" açıksa ve sessiz saatler (23:00-07:00) dışındaysa çalar.</div>\n        </div>\n        <div class=\"full\">\n          <label>Mesaj (boşsa hazır mesaj kullanılır) <span class=\"muted\" id=\"dMsgCnt\"></span></label>\n          <textarea id=\"dMsg\" rows=\"3\" maxlength=\"150\" style=\"width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;font-family:inherit\"></textarea>\n        </div>\n      </div>\n      <div class=\"hint\" style=\"margin-top:10px\">Önizleme (çerçevedeki görünümün yaklaşık hali; çerçevede simgeler hareketli süzülür):</div>\n      <div id=\"dPrev\" style=\"position:relative;overflow:hidden;border-radius:10px;aspect-ratio:800/480;margin-top:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px\">\n        <span id=\"dPrevFl\" style=\"position:absolute;inset:0;pointer-events:none\"></span>\n        <div id=\"dPrevHero\" style=\"display:flex;gap:18px;align-items:center;z-index:1;line-height:0\"></div>\n        <div id=\"dPrevHead\" style=\"font-weight:700;color:#fff;text-align:center;z-index:1\"></div>\n        <div id=\"dPrevSub\" style=\"text-align:center;z-index:1;font-size:13px\"></div>\n        <div id=\"dPrevMsg\" style=\"text-align:center;max-width:82%;z-index:1;font-size:13px\"></div>\n        <div id=\"dPrevBtn\" style=\"margin-top:4px;padding:8px 26px;border-radius:12px;font-weight:600;font-size:14px;z-index:1\">Teşekkürler</div>\n      </div>\n      <div class=\"edbtns\" style=\"margin-top:12px\">\n        <button class=\"btn\" id=\"dOk\">Tamam</button>\n        <button class=\"btn ghost\" id=\"dTest\">Çerçevede önizle</button>\n        <button class=\"btn ghost\" id=\"dCancel\">İptal</button>\n      </div>\n      <div class=\"status\" id=\"dEdStatus\"></div>\n    </div>\n  </div>\n\n  <!-- ============================ SİSTEM ============================ -->\n  <div id=\"paneS\" class=\"hidden\">\n    <div class=\"card\">\n      <h2>Sistem durumu <span class=\"muted\" style=\"font-weight:400\">· geçmiş grafiği için bir satıra dokunun</span></h2>\n      <div id=\"sysStats\"></div>\n      <div class=\"status\" id=\"sysNote\"></div>\n    </div>\n    <div class=\"card\">\n      <h2>Ayarlar</h2>\n      <div class=\"ctl\">\n        <div class=\"nm\">Slayt süresi</div>\n        <select id=\"sysPeriod\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Ekran parlaklığı</div>\n        <input type=\"range\" id=\"sysBright\" min=\"10\" max=\"100\" step=\"5\" value=\"100\" />\n        <div class=\"v\" id=\"sysBrightV\">%100</div>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Aktif ekran <span class=\"muted\" style=\"font-weight:400\">· şu an gösterilen</span></div>\n        <select id=\"sysScreen\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Açılış ekranı <span class=\"muted\" style=\"font-weight:400\">· açılışta ve boşta dönülen</span></div>\n        <select id=\"sysDefScreen\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Çerçeve</div>\n        <button class=\"btn danger\" id=\"sysRestart\">Yeniden başlat</button>\n      </div>\n      <div class=\"status\" id=\"sysCtlStatus\"></div>\n    </div>\n    <div class=\"card\">\n      <h2>Uçak radarı haritası</h2>\n      <div class=\"muted\" style=\"margin-bottom:8px\">Çerçevedeki radar ekranının \"Harita\" görünümü için arka plan oluşturur ve çerçeveye yükler (bir kez yeterli). Merkez evinizin konumudur.</div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Merkez (enlem, boylam)</div>\n        <input type=\"number\" id=\"mapLat\" step=\"0.0001\" placeholder=\"enlem\" />\n        <input type=\"number\" id=\"mapLon\" step=\"0.0001\" placeholder=\"boylam\" />\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Yarıçap (km)</div>\n        <input type=\"number\" id=\"mapR\" min=\"5\" max=\"400\" step=\"1\" value=\"50\" />\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Harita stili</div>\n        <select id=\"mapStyle\">\n          <option value=\"dark\">Koyu gri (şehir adlı) - önerilen</option>\n          <option value=\"darknl\">Koyu gri (etiketsiz)</option>\n          <option value=\"street\">Renkli sokak haritası (Esri) - canlı</option>\n          <option value=\"topo\">Renkli arazi / topoğrafya (Esri) - canlı</option>\n          <option value=\"satlbl\">Uydu + yer adları (Esri) - canlı</option>\n          <option value=\"sat\">Uydu (Esri)</option>\n          <option value=\"osm\">Standart (OpenStreetMap)</option>\n        </select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Karartma</div>\n        <input type=\"range\" id=\"mapDim\" min=\"0\" max=\"70\" step=\"5\" value=\"0\" />\n        <div class=\"v\" id=\"mapDimV\">%0</div>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Canlılık (renk doygunluğu)</div>\n        <input type=\"range\" id=\"mapVib\" min=\"0\" max=\"100\" step=\"5\" value=\"0\" />\n        <div class=\"v\" id=\"mapVibV\">%0</div>\n      </div>\n      <div style=\"text-align:center;margin:10px 0\"><canvas id=\"mapCv\" width=\"376\" height=\"376\" style=\"width:260px;height:260px;border-radius:50%;background:#0b1220\"></canvas></div>\n      <div style=\"display:flex;gap:8px\">\n        <button class=\"btn ghost\" id=\"mapPreview\" style=\"flex:1\">Önizle</button>\n        <button class=\"btn\" id=\"mapSend\" style=\"flex:1\">Çerçeveye yükle</button>\n      </div>\n      <div class=\"status\" id=\"mapStatus\"></div>\n      <div class=\"muted\" style=\"margin-top:6px;font-size:12px\">Yarıçap, Home Assistant otomasyonundaki değerle (50) aynı olmalı; farklı yarıçap için yeniden oluşturup yükleyin. Harita verileri: Esri, HERE, Garmin, © OpenStreetMap katkıcıları.</div>\n    </div>\n  </div>\n\n  <!-- ============================ MELODİLER ============================ -->\n  <div id=\"paneM\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Melodilerim <span class=\"muted\" id=\"melCount\"></span></h2>\n        <button class=\"btn small\" id=\"melAddBtn\">+ Yeni melodi</button>\n      </div>\n      <div class=\"hint\" style=\"margin:0 0 10px\">Burada oluşturduğunuz melodiler çerçevenin SD kartına kaydedilir. Özel Günler'de bir kutlamaya atayabilir ya da buradan çerçevede çaldırabilirsiniz. Çerçevedeki buzzer küçük ve tek sesli: orta/tiz notalar (oktav 5-7) en iyi duyulur. Tarayıcıdaki dinleme yalnızca fikir verir, gerçek ses farklı olabilir.</div>\n      <div id=\"melList\"></div>\n      <button class=\"btn full\" id=\"melSaveBtn\" disabled style=\"margin-top:12px\">Çerçeveye kaydet</button>\n      <div class=\"status\" id=\"melStatus\"></div>\n    </div>\n\n    <div class=\"card hidden\" id=\"melEditor\">\n      <h2 id=\"melEdTitle\">Yeni melodi</h2>\n      <div class=\"form\">\n        <div class=\"full\"><label>Melodi adı</label><input type=\"text\" id=\"mName\" maxlength=\"20\" placeholder=\"Örn. Bizim şarkı\" /></div>\n        <div class=\"full\"><label>Tempo: <b id=\"mBpmV\">120</b> (dakikada vuruş)</label><input type=\"range\" id=\"mBpm\" min=\"30\" max=\"300\" step=\"5\" value=\"120\" style=\"width:100%\" /></div>\n      </div>\n      <div class=\"hint\" style=\"margin-top:12px\">Notalar. Dokunarak seçin; yeni nota seçili notanın arkasına eklenir (seçim yoksa sona). Nota seçiliyken süre ve oktav değişirse o notaya da uygulanır.</div>\n      <div class=\"chips\" id=\"mChips\"></div>\n      <div class=\"hint\" id=\"mInfo\" style=\"margin:0 0 8px\"></div>\n\n      <div class=\"muted\" style=\"margin:6px 0 4px\">Süre</div>\n      <div class=\"seg\" id=\"mDurs\"></div>\n      <div class=\"muted\" style=\"margin:10px 0 4px\">Oktav (4 çok kısık, 5-7 önerilir)</div>\n      <div class=\"seg\" id=\"mOcts\"></div>\n      <div class=\"edbtns\">\n        <button class=\"btn small ghost\" id=\"mDot\">Noktalı (1,5 kat)</button>\n        <button class=\"btn small ghost\" id=\"mRest\">+ Es (sessizlik)</button>\n        <button class=\"btn small ghost\" id=\"mDel\">⌫ Sil</button>\n        <button class=\"btn small ghost\" id=\"mClear\">Temizle</button>\n      </div>\n\n      <div class=\"piano\" id=\"mPiano\"></div>\n\n      <div class=\"edbtns\">\n        <button class=\"btn\" id=\"mOk\">Tamam</button>\n        <button class=\"btn ghost\" id=\"mListen\">▶ Tarayıcıda dinle</button>\n        <button class=\"btn ghost\" id=\"mPlayFrame\">🔊 Çerçevede çal</button>\n        <button class=\"btn ghost\" id=\"mCancel\">İptal</button>\n      </div>\n      <div class=\"status\" id=\"mStatus\"></div>\n\n      <details style=\"margin-top:10px\">\n        <summary class=\"muted\" style=\"cursor:pointer\">RTTTL metni (isteğe bağlı: kopyalama / içe aktarma)</summary>\n        <textarea class=\"mono\" id=\"mText\" rows=\"4\" style=\"margin-top:6px\"></textarea>\n        <button class=\"btn small ghost\" id=\"mImport\" style=\"margin-top:6px\">Metinden yükle</button>\n      </details>\n    </div>\n  </div>\n\n  <!-- ============================ TAVLA ============================ -->\n  <div id=\"paneT\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Tavla <span class=\"muted\" id=\"tvTurn\"></span></h2>\n        <button class=\"btn small ghost\" id=\"tvNew\">Yeni oyun</button>\n      </div>\n      <div class=\"hint\" id=\"tvMsg\" style=\"margin:0 0 8px\"></div>\n      <div id=\"tvBoard\"></div>\n      <div class=\"tvrow\">\n        <div id=\"tvDice\" style=\"display:flex;gap:8px\"></div>\n        <button class=\"btn\" id=\"tvRoll\" disabled>Zar At</button>\n      </div>\n      <div class=\"hint\" id=\"tvHint\" style=\"margin-top:10px\"></div>\n      <div class=\"status\" id=\"tvStatus\"></div>\n      <div class=\"hint\" style=\"margin-top:6px\">Sen siyahsın ve tahta senin gözünden görünür (evin sağ altta). Çerçevedeki oyuncu beyazdır. Normal tavla kuralları: kırılan taş önce girer, tüm taşlar eve gelince toplanır, mümkünse iki zar da oynanır. Hamle geri alınmaz.</div>\n    </div>\n  </div>\n\n  <!-- ============================ AMİRAL BATTI ============================ -->\n  <div id=\"paneA\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Amiral Battı <span class=\"muted\" id=\"amTurn\"></span></h2>\n        <button class=\"btn small ghost\" id=\"amNew\">Yeni oyun</button>\n      </div>\n      <div class=\"hint\" id=\"amMsg\" style=\"margin:0 0 8px\"></div>\n      <div class=\"amgrid\">\n        <div>\n          <div class=\"muted\" style=\"margin-bottom:4px\">Rakip denizi <span id=\"amOppN\"></span></div>\n          <div id=\"amOpp\"></div>\n          <div class=\"tvrow\">\n            <button class=\"btn\" id=\"amFire\" disabled>Ateş</button>\n            <button class=\"btn ghost\" id=\"amShuf\" disabled>Filomu karıştır</button>\n          </div>\n        </div>\n        <div>\n          <div class=\"muted\" style=\"margin-bottom:4px\">Filom</div>\n          <div id=\"amOwn\"></div>\n          <div class=\"muted\" style=\"margin:10px 0 2px\">Rakip filosu</div>\n          <div id=\"amFleet\"></div>\n          <div class=\"muted\" style=\"margin:8px 0 2px\">Benim filom</div>\n          <div id=\"amFleetMe\"></div>\n        </div>\n      </div>\n      <div class=\"hint\" id=\"amHint\" style=\"margin-top:10px\"></div>\n      <div class=\"status\" id=\"amStatus\"></div>\n      <div class=\"hint\" style=\"margin-top:6px\">Sen kart tarafındaki oyuncusun, çerçevedeki oyuncu karşı taraf. Her sırada tek atış (isabet de sırayı geçirir). Rakibin gemilerini yalnızca vurdukça görürsün. İlk atıştan önce filonu istediğin kadar karıştırabilirsin. Oyun durumu çerçevenin belleğindedir; çerçeve yeniden başlarsa oyun silinir.</div>\n    </div>\n  </div>\n\n  <div class=\"card\" style=\"padding:12px\">\n    <div class=\"muted\" style=\"margin-bottom:6px\">Çerçeve bağlantısı</div>\n    <div style=\"display:flex;gap:8px\">\n      <input type=\"text\" id=\"frameUrl\" />\n      <select id=\"modeSel\" style=\"max-width:190px\">\n        <option value=\"auto\">Otomatik</option>\n        <option value=\"direct\">Doğrudan (ev ağı)</option>\n        <option value=\"ha\">HA üzerinden (uzaktan)</option>\n      </select>\n      <button class=\"btn small ghost\" id=\"saveUrl\">Kaydet</button>\n    </div>\n    <div class=\"hint\" id=\"connHint\"></div>\n  </div>\n</div>";
 const SYS = [{"k": "cpu", "d": "sensor", "s": "CPU Kullanımı"}, {"k": "ram", "d": "sensor", "s": "RAM Kullanımı"}, {"k": "psram", "d": "sensor", "s": "PSRAM Kullanımı"}, {"k": "sdfree", "d": "sensor", "s": "SD Boş"}, {"k": "sdtot", "d": "sensor", "s": "SD Toplam"}, {"k": "period", "d": "number", "s": "Slayt Süresi"}, {"k": "bright", "d": "number", "s": "Ekran Parlaklığı"}, {"k": "restart", "d": "button", "s": "Yeniden Başlat"}, {"k": "screen", "d": "select", "s": "Aktif Ekran"}, {"k": "defscr", "d": "select", "s": "Açılış Ekranı"}, {"k": "delcur", "d": "button", "s": "Aktif Fotoğrafı Sil"}, {"k": "batt", "d": "sensor", "s": "Pil"}, {"k": "battv", "d": "sensor", "s": "Pil Gerilimi"}, {"k": "temp", "d": "sensor", "s": "ESP32 Sıcaklığı"}, {"k": "wifi", "d": "sensor", "s": "Wi-Fi Sinyali"}];
 
 function pfInit(host, root, api) {
@@ -109,6 +109,13 @@ function pfInit(host, root, api) {
     if (u === "/api/special" && m === "GET") return haShell((PFX + "api_special_get"), {}, ms).then(mkResp);
     if (u === "/api/special") return haShell((PFX + "api_special_set"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
     if (u === "/api/special_test") return haShell((PFX + "api_special_test"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
+    if (u === "/api/melodies" && m === "GET") return haShell((PFX + "api_melody_get"), {}, ms).then(mkResp);
+    if (u === "/api/melodies") return haShell((PFX + "api_melody_set"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
+    if (u === "/api/melody_play") return haShell((PFX + "api_melody_play"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
+    if (u === "/api/tavla") return haShell((PFX + "api_tavla_get"), {}, ms).then(mkResp);
+    if (u === "/api/tavla_act") return haShell((PFX + "api_tavla_act"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
+    if (u === "/api/amiral") return haShell((PFX + "api_amiral_get"), {}, ms).then(mkResp);
+    if (u === "/api/amiral_act") return haShell((PFX + "api_amiral_act"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
     if (u === "/api/delete") return haShell((PFX + "api_delete"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
     if (u === "/api/order") return haShell((PFX + "api_order_set"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
     return Promise.reject(new Error("HA modunda desteklenmiyor: " + u));
@@ -160,18 +167,30 @@ function pfInit(host, root, api) {
     $("paneC").classList.toggle("hidden", which !== "c");
     $("paneD").classList.toggle("hidden", which !== "d");
     $("paneS").classList.toggle("hidden", which !== "s");
+    $("paneM").classList.toggle("hidden", which !== "m");
+    $("paneT").classList.toggle("hidden", which !== "t");
+    $("paneA").classList.toggle("hidden", which !== "a");
     $("tabPhotos").classList.toggle("active", which === "p");
     $("tabCtrl").classList.toggle("active", which === "c");
     $("tabDays").classList.toggle("active", which === "d");
     $("tabSys").classList.toggle("active", which === "s");
+    $("tabMel").classList.toggle("active", which === "m");
+    $("tabTv").classList.toggle("active", which === "t");
+    $("tabAm").classList.toggle("active", which === "a");
+    if (which === "t") tvStart(); else tvStop();
+    if (which === "a") amStart(); else amStop();
     if (which === "c") loadConfig();
     if (which === "d") { renderDays(); if (!dLoaded) loadDays(); }
     if (which === "s") sysShow();
+    if (which === "m") { renderMels(); if (!mLoaded) loadMels(); }
   }
   $("tabPhotos").addEventListener("click", function () { showTab("p"); });
   $("tabCtrl").addEventListener("click", function () { showTab("c"); });
   $("tabDays").addEventListener("click", function () { showTab("d"); });
   $("tabSys").addEventListener("click", function () { showTab("s"); });
+  $("tabMel").addEventListener("click", function () { showTab("m"); });
+  $("tabTv").addEventListener("click", function () { showTab("t"); });
+  $("tabAm").addEventListener("click", function () { showTab("a"); });
 
   // =====================================================================
   //  FOTOĞRAFLAR
@@ -1099,7 +1118,7 @@ function pfInit(host, root, api) {
       var title = x.h || (x.t === 0 && x.n ? x.n + " · " + T.n : T.n);
       var row = document.createElement("div"); row.className = "row";
       row.innerHTML = '<div style="width:44px;height:44px;border-radius:12px;background:' + T.bg + ';display:flex;align-items:center;justify-content:center">' + dIco(T.hero[1], 26, "") + '</div>' +
-        '<div class="info"><div class="t">' + esc(title) + '</div><div class="s">' + esc(dateText(x)) + ' · ' + untilText(u) + '</div></div>' +
+        '<div class="info"><div class="t">' + esc(title) + '</div><div class="s">' + esc(dateText(x)) + ' · ' + untilText(u) + (x.s ? ' · ♪ ' + (mLoaded ? esc(melName(x.s)) : '') : '') + '</div></div>' +
         '<div class="acts"><button class="btn small ghost" data-a="t">Önizle</button><button class="btn small ghost" data-a="e">Düzenle</button><button class="btn small danger" data-a="d">Sil</button></div>';
       row.querySelector('[data-a="t"]').addEventListener("click", function () { testOnFrame(x, $("dayStatus")); });
       row.querySelector('[data-a="e"]').addEventListener("click", function () { openDayEditor(i); });
@@ -1129,7 +1148,8 @@ function pfInit(host, root, api) {
     var t = parseInt($("dType").value, 10) || 0;
     var y = parseInt($("dYear").value, 10);
     return { t: t, m: t === 6 ? 5 : (parseInt($("dMon").value, 10) || 1), d: t === 6 ? 1 : (parseInt($("dDay").value, 10) || 1),
-      y: (y >= 1900 && y <= 2100) ? y : 0, n: $("dName").value.trim(), h: $("dHead").value.trim(), msg: $("dMsg").value.trim() };
+      y: (y >= 1900 && y <= 2100) ? y : 0, n: $("dName").value.trim(), h: $("dHead").value.trim(), msg: $("dMsg").value.trim(),
+      s: parseInt($("dSnd").value, 10) || 0 };
   }
   function syncForm(typeChanged) {
     var t = parseInt($("dType").value, 10) || 0, T = DTYPES[t];
@@ -1157,10 +1177,11 @@ function pfInit(host, root, api) {
 
   function openDayEditor(i) {
     dEdit = i;
-    var x = i >= 0 ? days[i] : { t: 0, m: new Date().getMonth() + 1, d: new Date().getDate(), y: 0, n: "", h: "", msg: "" };
+    var x = i >= 0 ? days[i] : { t: 0, m: new Date().getMonth() + 1, d: new Date().getDate(), y: 0, n: "", h: "", msg: "", s: 0 };
     $("dayEdTitle").textContent = i >= 0 ? "Kaydı düzenle" : "Yeni gün";
     $("dType").value = x.t; $("dName").value = x.n || ""; $("dHead").value = x.h || "";
     $("dDay").value = x.d; $("dMon").value = x.m; $("dYear").value = x.y || ""; $("dMsg").value = x.msg || "";
+    fillSnd(x.s | 0); if (!mLoaded) loadMels(true);
     setStatus($("dEdStatus"), "");
     $("dayEditor").classList.remove("hidden");
     syncForm(false);
@@ -1206,9 +1227,9 @@ function pfInit(host, root, api) {
       return r.json();
     }).then(function (j) {
       days = (j.days || []).map(function (c) {
-        return { t: Math.min(6, Math.max(0, c.t | 0)), m: Math.min(12, Math.max(1, c.m | 0)), d: Math.min(31, Math.max(1, c.d | 0)), y: c.y | 0, n: c.n || "", h: c.h || "", msg: c.msg || "" };
+        return { t: Math.min(6, Math.max(0, c.t | 0)), m: Math.min(12, Math.max(1, c.m | 0)), d: Math.min(31, Math.max(1, c.d | 0)), y: c.y | 0, n: c.n || "", h: c.h || "", msg: c.msg || "", s: c.s | 0 };
       });
-      dLoaded = true; dDirty = false; renderDays(); setStatus($("dayStatus"), "");
+      dLoaded = true; dDirty = false; renderDays(); setStatus($("dayStatus"), ""); if (!mLoaded) loadMels(true);
     }).catch(function (e) {
       setStatus($("dayStatus"), "Çerçeveye bağlanılamadı (" + e.message + ").", "err");
     });
@@ -1229,7 +1250,696 @@ function pfInit(host, root, api) {
   });
   fillDaySelects();
 
-  var onUnload = function (e) { if (dirty || dDirty) { e.preventDefault(); e.returnValue = ""; } };
+  // =====================================================================
+  //  MELODİLER: klavye ile nota nota melodi oluştur, çerçevenin SD kartına kaydet, kutlamada kullan.
+  //  Çerçeveye RTTTL metni olarak gider (tek sesli buzzer). Nota frekansları ESPHome'un RTTTL tablosuyla aynı.
+  // =====================================================================
+  var MAX_MEL = 12, MAX_NOTES = 160, MAX_RTTTL = 900;
+  var NF = [0, 262, 277, 294, 311, 330, 349, 370, 392, 415, 440, 466, 494, 523, 554, 587, 622, 659, 698, 740, 784, 831, 880, 932, 988,
+    1047, 1109, 1175, 1245, 1319, 1397, 1480, 1568, 1661, 1760, 1865, 1976, 2093, 2217, 2349, 2489, 2637, 2794, 2960, 3136, 3322, 3520, 3729, 3951];
+  var PN = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"];
+  var TRN = { c: "Do", d: "Re", e: "Mi", f: "Fa", g: "Sol", a: "La", b: "Si" };
+  var DURS = [[1, "1"], [2, "1/2"], [4, "1/4"], [8, "1/8"], [16, "1/16"], [32, "1/32"]];
+  var mels = [], mDirty = false, mLoaded = false, mEdit = -2, mEditId = 0;
+  var med = { notes: [], sel: -1 };
+  var mOct = 6, mDur = 8, mDot = false, mBuilt = false;
+
+  function melName(id) {
+    for (var i = 0; i < mels.length; i++) if (mels[i].i === id) return mels[i].n;
+    return "(bulunamadı)";
+  }
+  function noteLabel(n) {
+    if (n.p === "p") return "Es";
+    return TRN[n.p.charAt(0)] + (n.p.length > 1 ? "#" : "") + n.o;
+  }
+  function durLabel(n) {
+    for (var i = 0; i < DURS.length; i++) if (DURS[i][0] === n.d) return DURS[i][1] + (n.dot ? "." : "");
+    return String(n.d);
+  }
+  function noteHz(n) {
+    if (n.p === "p") return 0;
+    return NF[(n.o - 4) * 12 + PN.indexOf(n.p) + 1] || 0;
+  }
+  function noteSec(n, bpm) { return (240 / bpm) / n.d * (n.dot ? 1.5 : 1); }
+  function totalSec(notes, bpm) {
+    var t = 0; notes.forEach(function (n) { t += noteSec(n, bpm); }); return t;
+  }
+  function asciiName(s) {
+    var map = { "ç": "c", "Ç": "C", "ğ": "g", "Ğ": "G", "ı": "i", "İ": "I", "ö": "o", "Ö": "O", "ş": "s", "Ş": "S", "ü": "u", "Ü": "U" };
+    s = String(s || "").replace(/[çÇğĞıİöÖşŞüÜ]/g, function (c) { return map[c]; }).replace(/[^A-Za-z0-9_ -]/g, "").trim();
+    return s.slice(0, 20) || "melodi";
+  }
+  function toRtttl(name, bpm, notes) {
+    var body = notes.map(function (n) { return n.d + n.p + (n.p === "p" ? "" : n.o) + (n.dot ? "." : ""); }).join(",");
+    return asciiName(name) + ":d=4,o=6,b=" + bpm + ":" + body;
+  }
+  function parseRtttl(t) {
+    t = String(t || "").replace(/\s+/g, " ").trim();
+    var p = t.split(":");
+    if (p.length !== 3) throw new Error("RTTTL üç bölümden oluşmalı (ad:ayarlar:notalar).");
+    var d = 4, o = 6, b = 63;
+    p[1].split(",").forEach(function (h) {
+      var kv = h.trim().split("="); if (kv.length !== 2) return;
+      var v = parseInt(kv[1], 10), k = kv[0].trim().toLowerCase();
+      if (k === "d") d = v; else if (k === "o") o = v; else if (k === "b") b = v;
+    });
+    if ([1, 2, 4, 8, 16, 32].indexOf(d) < 0) throw new Error("Varsayılan süre (d=) 1, 2, 4, 8, 16 ya da 32 olmalı.");
+    if (!(o >= 4 && o <= 7)) throw new Error("Varsayılan oktav (o=) 4-7 olmalı.");
+    if (!(b >= 20 && b <= 400)) throw new Error("Tempo (b=) 20-400 olmalı.");
+    var notes = [];
+    p[2].split(",").forEach(function (tok) {
+      tok = tok.trim().toLowerCase(); if (!tok) return;
+      var m = /^(\d+)?([a-gph])(#)?(\d)?(\.)?$/.exec(tok);
+      if (!m) throw new Error("Anlaşılmayan nota: " + tok);
+      var dur = m[1] ? parseInt(m[1], 10) : d;
+      if ([1, 2, 4, 8, 16, 32].indexOf(dur) < 0) throw new Error("Geçersiz süre: " + tok);
+      var L = m[2] === "h" ? "b" : m[2];
+      if (m[3] && "ebp".indexOf(L) >= 0) throw new Error("Bu notanın diyezi yok: " + tok);
+      var oc = m[4] ? parseInt(m[4], 10) : o;
+      if (L !== "p" && !(oc >= 4 && oc <= 7)) throw new Error("Oktav 4-7 olmalı: " + tok);
+      notes.push({ p: L === "p" ? "p" : L + (m[3] ? "#" : ""), o: L === "p" ? 6 : oc, d: dur, dot: !!m[5] });
+    });
+    if (!notes.length) throw new Error("Melodide nota yok.");
+    if (notes.length > MAX_NOTES) throw new Error("En fazla " + MAX_NOTES + " nota olabilir.");
+    return { name: p[0].trim(), bpm: Math.min(300, Math.max(30, b)), notes: notes };
+  }
+
+  // ---------- tarayıcıda dinleme (kare dalga; çerçevedeki buzzer'a benzer ama aynı değil) ----------
+  var actx = null, liveOsc = [], listenTimer = null;
+  function audioCtx() {
+    if (!actx) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); }
+    if (actx && actx.state === "suspended") actx.resume();
+    return actx;
+  }
+  function tone(freq, t0, dur, vol) {
+    var ac = audioCtx(); if (!ac || !freq) return;
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = "square"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol || 0.05, t0 + 0.008);
+    g.gain.setValueAtTime(vol || 0.05, Math.max(t0 + 0.008, t0 + dur - 0.012));
+    g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+    liveOsc.push(o);
+    o.onended = function () { var k = liveOsc.indexOf(o); if (k >= 0) liveOsc.splice(k, 1); };
+  }
+  function previewNote(n) {
+    var ac = audioCtx(); if (!ac || n.p === "p") return;
+    tone(noteHz(n), ac.currentTime + 0.01, 0.22, 0.05);
+  }
+  function stopListen() {
+    liveOsc.slice().forEach(function (o) { try { o.stop(); } catch (e) {} });
+    liveOsc = [];
+    if (listenTimer) { clearTimeout(listenTimer); listenTimer = null; }
+    $("mListen").textContent = "▶ Tarayıcıda dinle";
+  }
+  function listen(notes, bpm, btn) {
+    if (listenTimer) { stopListen(); return; }
+    var ac = audioCtx();
+    if (!ac) { setStatus($("mStatus"), "Bu tarayıcı ses çalmayı desteklemiyor.", "err"); return; }
+    var t = ac.currentTime + 0.05, total = 0;
+    notes.forEach(function (n) {
+      var d = noteSec(n, bpm);
+      if (n.p !== "p") tone(noteHz(n), t, Math.max(0.03, d * 0.96), 0.05);
+      t += d; total += d;
+    });
+    btn.textContent = "■ Durdur";
+    listenTimer = setTimeout(function () { listenTimer = null; liveOsc = []; btn.textContent = "▶ Tarayıcıda dinle"; }, total * 1000 + 150);
+  }
+
+  // ---------- çerçevede çalma ----------
+  function playOnFrame(r, el) {
+    setStatus(el, "Çerçeveye gönderiliyor...");
+    frameFetch("/api/melody_play", { method: "POST", headers: { "Content-Type": "text/plain" }, body: r }, 15000).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (j) {
+        if (!res.ok || j.error) throw new Error(j.error || ("Çerçeve yanıtı: " + res.status));
+        setStatus(el, "Çerçeveye gönderildi, çalıyor olmalı.", "ok");
+      });
+    }).catch(function (e) {
+      setStatus(el, "Çalınamadı: " + e.message + " (çerçeve yazılımı güncel mi?)", "err");
+    });
+  }
+
+  // ---------- liste ----------
+  function markMelDirty() {
+    mDirty = true; $("melSaveBtn").disabled = false;
+    setStatus($("melStatus"), "Kaydedilmemiş değişiklikler var.");
+  }
+  function melInfo(m) {
+    try {
+      var P = parseRtttl(m.r);
+      return P.notes.length + " nota · " + totalSec(P.notes, P.bpm).toFixed(1) + " sn · tempo " + P.bpm;
+    } catch (e) { return "okunamadı: " + e.message; }
+  }
+  function renderMels() {
+    var box = $("melList"); box.innerHTML = "";
+    $("melCount").textContent = mels.length ? "(" + mels.length + "/" + MAX_MEL + ")" : "";
+    $("melAddBtn").disabled = mels.length >= MAX_MEL;
+    if (!mels.length) box.innerHTML = '<div class="muted">Henüz melodi yok. "+ Yeni melodi" ile ilkini oluşturun.</div>';
+    mels.forEach(function (m, i) {
+      var row = document.createElement("div"); row.className = "row";
+      var used = days.filter(function (x) { return x.s === m.i; }).length;
+      row.innerHTML = '<div style="width:44px;height:44px;border-radius:12px;background:#e0e7ff;display:flex;align-items:center;justify-content:center;font-size:22px">♪</div>' +
+        '<div class="info"><div class="t">' + esc(m.n) + '</div><div class="s">' + esc(melInfo(m)) + (used ? " · " + used + " özel günde" : "") + '</div></div>' +
+        '<div class="acts"><button class="btn small ghost" data-a="p">🔊</button><button class="btn small ghost" data-a="e">Düzenle</button><button class="btn small danger" data-a="d">Sil</button></div>';
+      row.querySelector('[data-a="p"]').title = "Çerçevede çal";
+      row.querySelector('[data-a="p"]').addEventListener("click", function () { playOnFrame(m.r, $("melStatus")); });
+      row.querySelector('[data-a="e"]').addEventListener("click", function () { openMelEditor(i); });
+      row.querySelector('[data-a="d"]').addEventListener("click", function () {
+        var msg = "\"" + m.n + "\" silinsin mi?" + (used ? "\n\nBu melodi " + used + " özel günde seçili; silinirse o günlerde hazır kutlama melodisi çalar." : "");
+        if (!confirm(msg)) return;
+        mels.splice(i, 1); markMelDirty(); renderMels(); fillSnd(parseInt($("dSnd").value, 10) || 0);
+      });
+      box.appendChild(row);
+    });
+    $("melSaveBtn").disabled = !mDirty;
+  }
+  function loadMels(quiet) {
+    if (mDirty) return;
+    if (!quiet) setStatus($("melStatus"), "Çerçeveden okunuyor...");
+    frameFetch("/api/melodies", {}, 12000).then(function (r) {
+      if (!r.ok) throw new Error("Çerçeve yanıtı: " + r.status);
+      return r.json();
+    }).then(function (j) {
+      mels = (j.m || []).map(function (c) { return { i: c.i | 0, n: String(c.n || "Melodi"), r: String(c.r || "") }; });
+      mLoaded = true; mDirty = false; renderMels(); fillSnd(parseInt($("dSnd").value, 10) || 0);
+      if (dLoaded) renderDays();
+      if (!quiet) setStatus($("melStatus"), "");
+    }).catch(function (e) {
+      if (!quiet) setStatus($("melStatus"), "Çerçeveye bağlanılamadı (" + e.message + "). Çerçeve yazılımı güncel mi?", "err");
+    });
+  }
+  $("melSaveBtn").addEventListener("click", function () {
+    $("melSaveBtn").disabled = true;
+    setStatus($("melStatus"), "Kaydediliyor...");
+    var body = JSON.stringify({ v: 1, m: mels.map(function (m) { return { i: m.i, n: m.n, r: m.r }; }) });
+    frameFetch("/api/melodies", { method: "POST", headers: { "Content-Type": "text/plain" }, body: body }, 20000).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || j.error) throw new Error(j.error || ("Çerçeve yanıtı: " + r.status));
+        mDirty = false; renderMels();
+        setStatus($("melStatus"), "Kaydedildi (" + j.m + " melodi).", "ok");
+      });
+    }).catch(function (e) {
+      $("melSaveBtn").disabled = false;
+      setStatus($("melStatus"), "Kaydedilemedi: " + e.message, "err");
+    });
+  });
+
+  // ---------- özel günler: melodi seçimi ----------
+  function fillSnd(sel) {
+    var s = '<option value="0">Hazır kutlama melodisi</option>', found = !sel;
+    mels.forEach(function (m) { s += '<option value="' + m.i + '">♪ ' + esc(m.n) + "</option>"; if (m.i === sel) found = true; });
+    if (!found) s += '<option value="' + sel + '">(Bulunamadı) hazır melodi çalar</option>';
+    $("dSnd").innerHTML = s; $("dSnd").value = String(sel || 0);
+  }
+  $("dSndPlay").addEventListener("click", function () {
+    var id = parseInt($("dSnd").value, 10) || 0, el = $("dEdStatus");
+    if (!id) { setStatus(el, "Hazır melodiyi duymak için \"Çerçevede önizle\"yi kullanın."); return; }
+    for (var i = 0; i < mels.length; i++) if (mels[i].i === id) { playOnFrame(mels[i].r, el); return; }
+    setStatus(el, "Bu melodi bulunamadı.", "err");
+  });
+
+  // ---------- düzenleyici ----------
+  function buildMelUi() {
+    if (mBuilt) return; mBuilt = true;
+    var d = $("mDurs"); d.innerHTML = "";
+    DURS.forEach(function (x) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = x[1]; b.setAttribute("data-d", x[0]);
+      b.addEventListener("click", function () { mDur = x[0]; if (med.sel >= 0) med.notes[med.sel].d = x[0]; renderEd(); });
+      d.appendChild(b);
+    });
+    var o = $("mOcts"); o.innerHTML = "";
+    [4, 5, 6, 7].forEach(function (x) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = x; b.setAttribute("data-o", x);
+      b.addEventListener("click", function () {
+        mOct = x;
+        if (med.sel >= 0 && med.notes[med.sel].p !== "p") med.notes[med.sel].o = x;
+        renderEd();
+      });
+      o.appendChild(b);
+    });
+    var box = $("mPiano"); box.innerHTML = "";
+    ["c", "d", "e", "f", "g", "a", "b", "c"].forEach(function (k, i) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "wk";
+      b.style.left = (i * 12.5) + "%"; b.style.width = "12.5%";
+      b.innerHTML = "<span>" + TRN[k] + "</span>";
+      b.addEventListener("click", function () { pressKey(k, i === 7); });
+      box.appendChild(b);
+    });
+    [[0, "c#"], [1, "d#"], [3, "f#"], [4, "g#"], [5, "a#"]].forEach(function (a) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "bk";
+      b.style.left = ((a[0] + 1) * 12.5 - 3.5) + "%"; b.style.width = "7%";
+      b.title = TRN[a[1].charAt(0)] + "#";
+      b.addEventListener("click", function () { pressKey(a[1], false); });
+      box.appendChild(b);
+    });
+  }
+  function pressKey(p, up) {
+    var oc = mOct + (up ? 1 : 0);
+    if (oc > 7) return;
+    addNote({ p: p, o: oc, d: mDur, dot: mDot });
+  }
+  function addNote(n) {
+    if (med.notes.length >= MAX_NOTES) { setStatus($("mStatus"), "En fazla " + MAX_NOTES + " nota eklenebilir.", "err"); return; }
+    setStatus($("mStatus"), "");
+    var at = med.sel >= 0 ? med.sel + 1 : med.notes.length;
+    med.notes.splice(at, 0, n);
+    if (med.sel >= 0) med.sel = at;
+    renderEd(); previewNote(n);
+    var ch = $("mChips"); if (med.sel < 0) ch.scrollTop = ch.scrollHeight;
+  }
+  function edRtttl() { return toRtttl($("mName").value, parseInt($("mBpm").value, 10) || 120, med.notes); }
+  function renderEd() {
+    var chips = $("mChips"), keep = chips.scrollTop; chips.innerHTML = "";
+    if (!med.notes.length) chips.innerHTML = '<span class="muted">Henüz nota yok. Aşağıdaki klavyeden nota ekleyin.</span>';
+    med.notes.forEach(function (n, i) {
+      var c = document.createElement("button"); c.type = "button";
+      c.className = "chip" + (i === med.sel ? " sel" : "") + (n.p === "p" ? " rest" : "");
+      c.innerHTML = "<b>" + noteLabel(n) + "</b><i>" + durLabel(n) + "</i>";
+      c.addEventListener("click", function () {
+        med.sel = (med.sel === i) ? -1 : i;
+        if (med.sel === i) {                      // seçilen notanın süre/oktav ayarı düğmelere yansısın
+          mDur = n.d; mDot = !!n.dot; if (n.p !== "p") mOct = n.o;
+          previewNote(n);
+        }
+        renderEd();
+      });
+      chips.appendChild(c);
+    });
+    chips.scrollTop = keep;
+    var bpm = parseInt($("mBpm").value, 10) || 120, r = edRtttl();
+    $("mBpmV").textContent = bpm;
+    $("mInfo").textContent = med.notes.length + " nota · " + totalSec(med.notes, bpm).toFixed(1) + " sn · " + r.length + "/" + MAX_RTTTL + " karakter";
+    $("mInfo").style.color = r.length > MAX_RTTTL ? "#b91c1c" : "";
+    $("mText").value = med.notes.length ? r : "";
+    Array.prototype.forEach.call($("mDurs").children, function (b) { b.classList.toggle("on", parseInt(b.getAttribute("data-d"), 10) === mDur); });
+    Array.prototype.forEach.call($("mOcts").children, function (b) { b.classList.toggle("on", parseInt(b.getAttribute("data-o"), 10) === mOct); });
+    $("mDot").className = "btn small " + (mDot ? "" : "ghost");
+    var wk = $("mPiano").querySelectorAll(".wk"); if (wk.length === 8) wk[7].disabled = mOct >= 7;
+  }
+  function openMelEditor(i) {
+    buildMelUi(); stopListen();
+    mEdit = i;
+    var m = i >= 0 ? mels[i] : null;
+    med = { notes: [], sel: -1 };
+    $("mName").value = m ? m.n : ""; $("mBpm").value = 120;
+    setStatus($("mStatus"), "");
+    if (m) {
+      try {
+        var P = parseRtttl(m.r);
+        med.notes = P.notes; $("mBpm").value = P.bpm;
+      } catch (e) { setStatus($("mStatus"), "Bu melodi okunamadı (" + e.message + "). Yeniden oluşturabilirsiniz.", "err"); }
+    }
+    mOct = 6; mDur = 8; mDot = false;
+    $("melEdTitle").textContent = m ? "Melodiyi düzenle" : "Yeni melodi";
+    $("melEditor").classList.remove("hidden");
+    renderEd();
+    $("melEditor").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function closeMelEditor() { stopListen(); $("melEditor").classList.add("hidden"); mEdit = -2; }
+
+  $("melAddBtn").addEventListener("click", function () { openMelEditor(-1); });
+  $("mCancel").addEventListener("click", closeMelEditor);
+  $("mBpm").addEventListener("input", renderEd);
+  $("mName").addEventListener("input", function () { $("mText").value = med.notes.length ? edRtttl() : ""; });
+  $("mDot").addEventListener("click", function () {
+    mDot = !mDot; if (med.sel >= 0) med.notes[med.sel].dot = mDot; renderEd();
+  });
+  $("mRest").addEventListener("click", function () { addNote({ p: "p", o: 6, d: mDur, dot: mDot }); });
+  $("mDel").addEventListener("click", function () {
+    if (!med.notes.length) return;
+    if (med.sel >= 0) { med.notes.splice(med.sel, 1); med.sel = med.sel - 1; }   // 0. nota silinince seçim kalkar (sona ekleme)
+    else med.notes.pop();
+    renderEd();
+  });
+  $("mClear").addEventListener("click", function () {
+    if (med.notes.length && !confirm("Tüm notalar silinsin mi?")) return;
+    med.notes = []; med.sel = -1; renderEd();
+  });
+  $("mListen").addEventListener("click", function () {
+    if (!med.notes.length) { setStatus($("mStatus"), "Önce nota ekleyin.", "err"); return; }
+    listen(med.notes, parseInt($("mBpm").value, 10) || 120, $("mListen"));
+  });
+  $("mPlayFrame").addEventListener("click", function () {
+    if (!med.notes.length) { setStatus($("mStatus"), "Önce nota ekleyin.", "err"); return; }
+    var r = edRtttl();
+    if (r.length > MAX_RTTTL) { setStatus($("mStatus"), "Melodi çok uzun, birkaç nota silin.", "err"); return; }
+    playOnFrame(r, $("mStatus"));
+  });
+  $("mImport").addEventListener("click", function () {
+    try {
+      var P = parseRtttl($("mText").value);
+      med.notes = P.notes; med.sel = -1; $("mBpm").value = P.bpm;
+      if (!$("mName").value.trim()) $("mName").value = P.name;
+      renderEd(); setStatus($("mStatus"), P.notes.length + " nota yüklendi.", "ok");
+    } catch (e) { setStatus($("mStatus"), e.message, "err"); }
+  });
+  $("mOk").addEventListener("click", function () {
+    var name = $("mName").value.trim();
+    if (!name) { setStatus($("mStatus"), "Melodiye bir ad verin.", "err"); return; }
+    if (!med.notes.length) { setStatus($("mStatus"), "En az bir nota ekleyin.", "err"); return; }
+    var r = edRtttl();
+    if (r.length > MAX_RTTTL) { setStatus($("mStatus"), "Melodi çok uzun (" + r.length + "/" + MAX_RTTTL + " karakter). Birkaç nota silin.", "err"); return; }
+    if (mEdit >= 0) { mels[mEdit].n = name; mels[mEdit].r = r; }
+    else {
+      if (mels.length >= MAX_MEL) { setStatus($("mStatus"), "En fazla " + MAX_MEL + " melodi kaydedilebilir.", "err"); return; }
+      var id, tries = 0;
+      do {                                          // numara rastgele ve benzersiz; silinen melodinin numarası yeniden kullanılmasın
+        id = 1 + Math.floor(Math.random() * 99998); tries++;
+      } while (tries < 50 && (mels.some(function (m) { return m.i === id; }) || days.some(function (x) { return x.s === id; })));
+      mels.push({ i: id, n: name, r: r });
+    }
+    markMelDirty(); renderMels(); closeMelEditor();
+    fillSnd(parseInt($("dSnd").value, 10) || 0);
+  });
+
+  // =====================================================================
+  //  TAVLA: karttaki oyuncu SİYAH, çerçevedeki oyuncu BEYAZ. Kurallar ve zar çerçevededir; kart yalnızca
+  //  durumu gösterir ve eylem gönderir (zar at, hamle, yeni oyun). Tahta siyahın gözünden (180° döndürülmüş) çizilir.
+  // =====================================================================
+  var TV_PW = 50, TV_TOP = 14, TV_BOT = 446, TV_H = 190, TV_R = 20, TV_STEP = 38, TV_BARX = 310;
+  var tvS = null, tvSel = null, tvTimer = null, tvBusy = false, tvLastV = -1, tvActive = false, tvNewAsk = 0;
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  function tvSlotX(s) { return 10 + TV_PW * s + (s >= 6 ? TV_PW : 0); }
+  function tvPos(i) { return 23 - i; }                    // siyah altta: tahta 180° döner
+  function tvHas(f, t) {
+    if (!tvS || !tvS.mv) return false;
+    for (var k = 0; k < tvS.mv.length; k++) if (tvS.mv[k][0] === f && tvS.mv[k][1] === t) return true;
+    return false;
+  }
+  function tvIsSrc(f) {
+    if (!tvS || !tvS.mv) return false;
+    for (var k = 0; k < tvS.mv.length; k++) if (tvS.mv[k][0] === f) return true;
+    return false;
+  }
+  function tvMyMove() { return !!tvS && tvS.turn === 1 && tvS.ph === 2; }
+  function tvEl(name, attrs, parent) {
+    var e = document.createElementNS(SVGNS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function tvRender() {
+    var s = tvS; if (!s) return;
+    var box = $("tvBoard");
+    var svg = tvEl("svg", { viewBox: "0 0 780 460" });
+    tvEl("rect", { x: 2, y: 2, width: 676, height: 456, rx: 14, fill: "#3B2417" }, svg);
+    var my = tvMyMove();
+    // haneler
+    for (var i = 0; i < 24; i++) {
+      var j = tvPos(i), top = j >= 12, slot = top ? j - 12 : 11 - j, x0 = tvSlotX(slot);
+      var pts = top
+        ? (x0 + 3) + "," + TV_TOP + " " + (x0 + TV_PW - 3) + "," + TV_TOP + " " + (x0 + TV_PW / 2) + "," + (TV_TOP + TV_H)
+        : (x0 + 3) + "," + TV_BOT + " " + (x0 + TV_PW - 3) + "," + TV_BOT + " " + (x0 + TV_PW / 2) + "," + (TV_BOT - TV_H);
+      var stroke = "none", sw = 0;
+      if (my) {
+        if (tvSel !== null && tvHas(tvSel, i)) { stroke = "#4ADE80"; sw = 4; }
+        else if (tvSel === i) { stroke = "#38BDF8"; sw = 4; }
+        else if (tvSel === null && tvIsSrc(i)) { stroke = "#FACC15"; sw = 3; }
+      }
+      var g = tvEl("g", { "data-i": i, style: "cursor:pointer" }, svg);
+      tvEl("polygon", { points: pts, fill: slot % 2 === 0 ? "#8A5A33" : "#D9BC92", stroke: stroke, "stroke-width": sw, "stroke-linejoin": "round" }, g);
+      // dokunma alanı (üçgenin bütün sütunu)
+      tvEl("rect", { x: x0, y: top ? TV_TOP : TV_BOT - TV_H, width: TV_PW, height: TV_H, fill: "transparent" }, g);
+      var c = s.p[i], n = Math.abs(c);
+      for (var k = 0; k < n && k < 5; k++) {
+        var cy = top ? TV_TOP + TV_R + 2 + TV_STEP * k : TV_BOT - TV_R - 2 - TV_STEP * k;
+        tvChecker(g, x0 + TV_PW / 2, cy, c > 0 ? 0 : 1, (k === 4 && n > 5) ? n : 0);
+      }
+    }
+    // bar (siyah altta, beyaz üstte)
+    var bg = tvEl("g", { "data-i": 24, style: "cursor:pointer" }, svg);
+    var bstroke = "none", bsw = 0;
+    if (my && tvSel === 24) { bstroke = "#38BDF8"; bsw = 4; }
+    else if (my && tvSel === null && tvIsSrc(24)) { bstroke = "#FACC15"; bsw = 3; }
+    tvEl("rect", { x: TV_BARX, y: TV_TOP, width: TV_PW, height: TV_BOT - TV_TOP, rx: 8, fill: "#2A1A10", stroke: bstroke, "stroke-width": bsw }, bg);
+    var cxb = TV_BARX + TV_PW / 2;
+    for (var a = 0; a < s.bar[0] && a < 5; a++) tvChecker(bg, cxb, 36 + TV_STEP * a, 0, (a === 4 && s.bar[0] > 5) ? s.bar[0] : 0);
+    for (var b = 0; b < s.bar[1] && b < 5; b++) tvChecker(bg, cxb, 424 - TV_STEP * b, 1, (b === 4 && s.bar[1] > 5) ? s.bar[1] : 0);
+    // toplama bölmeleri: üstte beyaz (karşı), altta siyah (sen)
+    var opp = tvEl("g", {}, svg);
+    tvEl("rect", { x: 692, y: TV_TOP, width: 80, height: 200, rx: 12, fill: "#172033", stroke: "#24304A", "stroke-width": 1 }, opp);
+    tvText(opp, 732, TV_TOP + 22, "Beyaz", "#94A3B8", 14);
+    for (var q = 0; q < s.off[0]; q++) tvEl("rect", { x: 702, y: TV_TOP + 34 + 10 * q, width: 60, height: 8, rx: 2, fill: "#F8FAFC" }, opp);
+    var me = tvEl("g", { "data-i": 25, style: "cursor:pointer" }, svg);
+    var ostroke = (my && tvSel !== null && tvHas(tvSel, 25)) ? "#4ADE80" : "#24304A", osw = ostroke === "#4ADE80" ? 4 : 1;
+    tvEl("rect", { x: 692, y: TV_BOT - 200, width: 80, height: 200, rx: 12, fill: "#172033", stroke: ostroke, "stroke-width": osw }, me);
+    tvText(me, 732, TV_BOT - 178, "Siyah (sen)", "#94A3B8", 14);
+    for (var r = 0; r < s.off[1]; r++) tvEl("rect", { x: 702, y: TV_BOT - 12 - 10 * r, width: 60, height: 8, rx: 2, fill: "#111827", stroke: "#E2E8F0", "stroke-width": 1 }, me);
+    box.innerHTML = ""; box.appendChild(svg);
+
+    // zarlar
+    var rem = {}, dbl = s.roll[0] && s.roll[0] === s.roll[1], dh = "";
+    (s.dice || []).forEach(function (v) { rem[v] = (rem[v] || 0) + 1; });
+    for (var d = 0; d < 2; d++) {
+      var v = s.roll[d], live = false;
+      if (v) { if (dbl) live = (s.dice || []).length > 0; else if (rem[v] > 0) { live = true; rem[v]--; } }
+      dh += '<div class="tvdie' + (live ? "" : " off") + '">' + (v || "-") + "</div>";
+    }
+    if (dbl && s.dice.length) dh += '<div class="muted" style="align-self:center">çift: ' + s.dice.length + " hamle</div>";
+    $("tvDice").innerHTML = dh;
+
+    var turnTxt = s.ph === 0 ? "Oyun yok" : s.ph === 3 ? "Oyun bitti" : s.turn === 1 ? "Sıra sende (siyah)" : "Sıra çerçevede (beyaz)";
+    $("tvTurn").textContent = turnTxt;
+    $("tvTurn").style.color = (s.ph === 1 || s.ph === 2) && s.turn === 1 ? "#15803d" : "#475569";
+    $("tvMsg").textContent = s.msg || "";
+    $("tvRoll").disabled = !(s.turn === 1 && s.ph === 1);
+    $("tvNew").textContent = tvNewAsk ? "Emin misin?" : (s.ph === 1 || s.ph === 2 ? "Yeniden başlat" : "Yeni oyun");
+    var hint = "";
+    if (!s.open && s.turn === 0 && (s.ph === 1 || s.ph === 2)) hint = "Çerçevede Tavla sayfası kapalı; karşı oyuncu sayfayı açınca oynar.";
+    else if (s.ph === 0) hint = "Başlamak için Yeni oyun düğmesine basın.";
+    else if (my && tvSel === null) hint = "Sarı çerçeveli hanelerden birine dokunup taşı seçin.";
+    else if (my) hint = "Yeşil çerçeveli hedefe dokunun.";
+    else if (s.turn === 1 && s.ph === 1) hint = "Zar At düğmesine basın.";
+    $("tvHint").textContent = hint;
+  }
+  function tvChecker(parent, cx, cy, color, count) {
+    tvEl("circle", { cx: cx, cy: cy, r: TV_R, fill: color === 0 ? "#F8FAFC" : "#111827", stroke: color === 0 ? "#475569" : "#E2E8F0", "stroke-width": 2 }, parent);
+    if (count) tvText(parent, cx, cy + 5, String(count), color === 0 ? "#0F172A" : "#F8FAFC", 15);
+  }
+  function tvText(parent, x, y, t, fill, size) {
+    var e = tvEl("text", { x: x, y: y, fill: fill, "font-size": size, "text-anchor": "middle", "font-family": "sans-serif", "font-weight": 600, "pointer-events": "none" }, parent);
+    e.textContent = t;
+  }
+
+  function tvApply(j) {
+    if (!j || !j.p) return;
+    tvS = j; tvLastV = j.v;
+    if (tvSel !== null && !tvIsSrc(tvSel)) tvSel = null;
+    tvRender();
+  }
+  function tvPoll() {
+    if (!tvActive || tvBusy || STOPPED) return;
+    tvBusy = true;
+    frameFetch("/api/tavla", {}, 8000).then(function (r) {
+      if (!r.ok) throw new Error("Çerçeve yanıtı: " + r.status);
+      return r.json();
+    }).then(function (j) {
+      tvBusy = false;
+      setStatus($("tvStatus"), "");
+      if (j.v !== tvLastV || !tvS || (tvS.open !== j.open)) { tvApply(j); }
+    }).catch(function (e) {
+      tvBusy = false;
+      setStatus($("tvStatus"), "Çerçeveye bağlanılamadı (" + e.message + "). Çerçeve yazılımı güncel mi?", "err");
+    });
+  }
+  function tvStart() {
+    tvActive = true; tvPoll();
+    if (tvTimer) clearInterval(tvTimer);
+    tvTimer = setInterval(tvPoll, useHA ? 2200 : 800);
+  }
+  function tvStop() {
+    tvActive = false;
+    if (tvTimer) { clearInterval(tvTimer); tvTimer = null; }
+  }
+  function tvAct(obj) {
+    if (tvBusy) { setTimeout(function () { tvAct(obj); }, 250); return; }
+    tvBusy = true;
+    frameFetch("/api/tavla_act", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(obj) }, 12000).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        tvBusy = false;
+        if (!r.ok || j.error) { setStatus($("tvStatus"), j.error || ("Çerçeve yanıtı: " + r.status), "err"); tvSel = null; tvPoll(); return; }
+        setStatus($("tvStatus"), "");
+        tvSel = null; tvApply(j);
+      });
+    }).catch(function (e) {
+      tvBusy = false;
+      setStatus($("tvStatus"), "Gönderilemedi: " + e.message, "err");
+    });
+  }
+
+  $("tvBoard").addEventListener("click", function (ev) {
+    var t = ev.target, node = null;
+    while (t && t !== $("tvBoard")) { if (t.getAttribute && t.getAttribute("data-i") !== null) { node = t; break; } t = t.parentNode; }
+    if (!node || !tvMyMove()) return;
+    var i = parseInt(node.getAttribute("data-i"), 10);
+    if (tvSel !== null && tvHas(tvSel, i)) { var f = tvSel; tvSel = null; tvRender(); tvAct({ a: "move", f: f, t: i }); return; }
+    if (i !== 25 && tvIsSrc(i)) tvSel = (tvSel === i) ? null : i; else tvSel = null;
+    tvRender();
+  });
+  $("tvRoll").addEventListener("click", function () { tvAct({ a: "roll" }); });
+  $("tvNew").addEventListener("click", function () {
+    if (tvS && (tvS.ph === 1 || tvS.ph === 2) && !tvNewAsk) {
+      tvNewAsk = 1; tvRender();
+      setTimeout(function () { tvNewAsk = 0; if (tvS) tvRender(); }, 3000);
+      return;
+    }
+    tvNewAsk = 0; tvAct({ a: "new" });
+  });
+
+
+  // =====================================================================
+  //  AMİRAL BATTI: karttaki oyuncu 1, çerçevedeki oyuncu 0. Durum ve kurallar çerçevededir; kart yalnızca kendi
+  //  görünümünü (rakip gemileri yalnızca vurulunca görünür) gösterir ve eylem gönderir (ateş, karıştır, yeni oyun).
+  // =====================================================================
+  var AM_NAMES = ["Uçak gemisi", "Kruvazör", "Muhrip", "Denizaltı", "Bot"], AM_LEN = [5, 4, 3, 3, 2];
+  var AM_SEA = "#12466E", AM_MISS = "#5B9BC4", AM_HIT = "#EF4444", AM_SUNK = "#7F1D1D", AM_SHIP = "#94A3B8";
+  var amS = null, amSel = null, amTimer = null, amBusy = false, amLastV = -1, amActive = false, amNewAsk = 0;
+
+  function amName(c) { return String.fromCharCode(65 + (c % 10)) + (Math.floor(c / 10) + 1); }
+  function amMyTurn() { return !!amS && amS.ph === 1 && amS.turn === 1; }
+
+  function amCell(g, x, y, size, ch, stroke, sw) {
+    var col = AM_SEA;
+    if (ch === "o") col = AM_MISS; else if (ch === "x") col = AM_HIT; else if (ch === "X") col = AM_SUNK;
+    else if (ch >= "1" && ch <= "5") col = AM_SHIP;
+    tvEl("rect", { x: x, y: y, width: size, height: size, rx: Math.max(2, size / 8), fill: col, stroke: stroke || "none", "stroke-width": sw || 0 }, g);
+    var c = x + size / 2, d = size * 0.22;
+    if (ch === "o") tvEl("circle", { cx: c, cy: y + size / 2, r: Math.max(2, size * 0.1), fill: "#E0F2FE", "pointer-events": "none" }, g);
+    if (ch === "x" || ch === "X") {
+      var a = { stroke: "#fff", "stroke-width": Math.max(1.5, size / 12), "stroke-linecap": "round", "pointer-events": "none" };
+      tvEl("line", Object.assign({ x1: c - d, y1: y + size / 2 - d, x2: c + d, y2: y + size / 2 + d }, a), g);
+      tvEl("line", Object.assign({ x1: c - d, y1: y + size / 2 + d, x2: c + d, y2: y + size / 2 - d }, a), g);
+    }
+  }
+
+  function amRender() {
+    var s = amS; if (!s) return;
+    var my = amMyTurn();
+    // rakip denizi: 24 piksellik kenar + 10 x 36
+    var P = 36, M = 24, W = M + 10 * P + 4;
+    var box = $("amOpp"); box.innerHTML = "";
+    var svg = tvEl("svg", { viewBox: "0 0 " + W + " " + W });
+    tvEl("rect", { x: 0, y: 0, width: W, height: W, rx: 12, fill: "#0A1F36" }, svg);
+    for (var c = 0; c < 10; c++) tvText(svg, M + c * P + P / 2 - 1, 17, String.fromCharCode(65 + c), "#94A3B8", 13);
+    for (var r = 0; r < 10; r++) tvText(svg, 12, M + r * P + P / 2 + 4, String(r + 1), "#94A3B8", 13);
+    for (var i = 0; i < 100; i++) {
+      var g = tvEl("g", { "data-c": i, style: my && s.opp.charAt(i) === "." ? "cursor:pointer" : "" }, svg);
+      var stroke = null, sw = 0;
+      if (i === amSel) { stroke = "#FACC15"; sw = 3; }
+      else if (s.last && s.last[0] === i && s.last[1] === 1) { stroke = "#fff"; sw = 2; }
+      amCell(g, M + (i % 10) * P + 1, M + Math.floor(i / 10) * P + 1, P - 2, s.opp.charAt(i), stroke, sw);
+    }
+    box.appendChild(svg);
+
+    // kendi denizim
+    var Q = 28, own = $("amOwn"); own.innerHTML = "";
+    var sv2 = tvEl("svg", { viewBox: "0 0 " + (10 * Q + 4) + " " + (10 * Q + 4) });
+    tvEl("rect", { x: 0, y: 0, width: 10 * Q + 4, height: 10 * Q + 4, rx: 10, fill: "#0A1F36" }, sv2);
+    for (var k = 0; k < 100; k++) {
+      var g2 = tvEl("g", {}, sv2);
+      var st2 = null, sw2 = 0;
+      if (s.last && s.last[0] === k && s.last[1] === 0) { st2 = "#fff"; sw2 = 2; }
+      amCell(g2, 2 + (k % 10) * Q + 1, 2 + Math.floor(k / 10) * Q + 1, Q - 2, s.own.charAt(k), st2, sw2);
+    }
+    own.appendChild(sv2);
+
+    // filo durumları
+    var fl = "", fm = "";
+    for (var n = 0; n < 5; n++) {
+      fl += '<span class="amship' + (s.oa.charAt(n) === "0" ? " dead" : "") + '">' + AM_NAMES[n] + " (" + AM_LEN[n] + ")</span>";
+      fm += '<span class="amship' + (s.ma.charAt(n) === "0" ? " dead" : "") + '">' + AM_NAMES[n] + " (" + AM_LEN[n] + ")</span>";
+    }
+    $("amFleet").innerHTML = fl; $("amFleetMe").innerHTML = fm;
+
+    var turnTxt = s.ph === 0 ? "Oyun yok" : s.ph === 2 ? (s.win === 1 ? "Kazandın" : "Kaybettin") : s.turn === 1 ? "Sıra sende" : "Sıra çerçevede";
+    $("amTurn").textContent = turnTxt;
+    $("amTurn").style.color = s.ph === 2 ? (s.win === 1 ? "#15803d" : "#b91c1c") : (my ? "#15803d" : "#475569");
+    $("amMsg").textContent = s.msg || "";
+    $("amOppN").textContent = amSel !== null ? "· seçili: " + amName(amSel) : "";
+    $("amFire").disabled = !(my && amSel !== null);
+    $("amFire").textContent = amSel !== null && my ? "Ateş: " + amName(amSel) : "Ateş";
+    $("amShuf").disabled = !(s.ph === 1 && s.sh === 1);
+    $("amNew").textContent = amNewAsk ? "Emin misin?" : (s.ph === 1 ? "Yeniden başlat" : "Yeni oyun");
+    var hint = "";
+    if (s.ph === 0) hint = "Başlamak için Yeni oyun düğmesine basın.";
+    else if (!s.open && s.turn === 0 && s.ph === 1) hint = "Çerçevede Amiral Battı sayfası kapalı; karşı oyuncu sayfayı açınca oynar.";
+    else if (my && amSel === null) hint = "Rakip denizinde bir kareye dokunun, sonra Ateş düğmesine basın." + (s.sh === 1 ? " İlk atıştan önce filonu karıştırabilirsin." : "");
+    else if (my) hint = "Ateş düğmesine basınca " + amName(amSel) + " karesine atış yapılır.";
+    else if (s.ph === 1) hint = "Rakibin atışı bekleniyor." + (s.sh === 1 ? " Henüz atış yok: filonu karıştırabilirsin." : "");
+    $("amHint").textContent = hint;
+  }
+
+  function amApply(j) {
+    if (!j || typeof j.own !== "string") return;
+    amS = j; amLastV = j.v;
+    if (amSel !== null && !(amMyTurn() && j.opp.charAt(amSel) === ".")) amSel = null;
+    amRender();
+  }
+  function amPoll() {
+    if (!amActive || amBusy || STOPPED) return;
+    amBusy = true;
+    frameFetch("/api/amiral", {}, 8000).then(function (r) {
+      if (!r.ok) throw new Error("Çerçeve yanıtı: " + r.status);
+      return r.json();
+    }).then(function (j) {
+      amBusy = false;
+      setStatus($("amStatus"), "");
+      if (j.v !== amLastV || !amS || amS.open !== j.open) amApply(j);
+    }).catch(function (e) {
+      amBusy = false;
+      setStatus($("amStatus"), "Çerçeveye bağlanılamadı (" + e.message + "). Çerçeve yazılımı güncel mi?", "err");
+    });
+  }
+  function amStart() {
+    amActive = true; amPoll();
+    if (amTimer) clearInterval(amTimer);
+    amTimer = setInterval(amPoll, useHA ? 2200 : 800);
+  }
+  function amStop() {
+    amActive = false;
+    if (amTimer) { clearInterval(amTimer); amTimer = null; }
+  }
+  function amAct(obj) {
+    if (amBusy) { setTimeout(function () { amAct(obj); }, 250); return; }
+    amBusy = true;
+    frameFetch("/api/amiral_act", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(obj) }, 12000).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        amBusy = false;
+        if (!r.ok || j.error) { setStatus($("amStatus"), j.error || ("Çerçeve yanıtı: " + r.status), "err"); amSel = null; amPoll(); return; }
+        setStatus($("amStatus"), "");
+        amSel = null; amApply(j);
+      });
+    }).catch(function (e) {
+      amBusy = false;
+      setStatus($("amStatus"), "Gönderilemedi: " + e.message, "err");
+    });
+  }
+
+  $("amOpp").addEventListener("click", function (ev) {
+    var t = ev.target, node = null;
+    while (t && t !== $("amOpp")) { if (t.getAttribute && t.getAttribute("data-c") !== null) { node = t; break; } t = t.parentNode; }
+    if (!node || !amMyTurn()) return;
+    var c = parseInt(node.getAttribute("data-c"), 10);
+    if (amS.opp.charAt(c) !== ".") return;       // zaten atılmış kare seçilmez
+    amSel = (amSel === c) ? null : c;
+    amRender();
+  });
+  $("amFire").addEventListener("click", function () { if (amSel !== null && amMyTurn()) amAct({ a: "shoot", c: amSel }); });
+  $("amShuf").addEventListener("click", function () { amAct({ a: "shuffle" }); });
+  $("amNew").addEventListener("click", function () {
+    if (amS && amS.ph === 1 && !amNewAsk) {
+      amNewAsk = 1; amRender();
+      setTimeout(function () { amNewAsk = 0; if (amS) amRender(); }, 3000);
+      return;
+    }
+    amNewAsk = 0; amAct({ a: "new" });
+  });
+
+  var onUnload = function (e) { if (dirty || dDirty || mDirty) { e.preventDefault(); e.returnValue = ""; } };
   window.addEventListener("beforeunload", onUnload);
 
   renderCards();
@@ -1238,8 +1948,9 @@ function pfInit(host, root, api) {
     stop: function () {
       STOPPED = true; window.removeEventListener("beforeunload", onUnload);
       if (sysTimer) { clearInterval(sysTimer); sysTimer = null; }
+      tvStop(); amStop();
     },
-    resume: function () { if (!STOPPED) return; STOPPED = false; window.addEventListener("beforeunload", onUnload); if (!$("paneS").classList.contains("hidden")) sysShow(); }
+    resume: function () { if (!STOPPED) return; STOPPED = false; window.addEventListener("beforeunload", onUnload); if (!$("paneS").classList.contains("hidden")) sysShow(); if (!$("paneT").classList.contains("hidden")) tvStart(); if (!$("paneA").classList.contains("hidden")) amStart(); }
   };
 
 }
