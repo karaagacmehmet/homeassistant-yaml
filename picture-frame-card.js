@@ -1,13 +1,13 @@
 /*
- * picture-frame-card — ESP32 fotoğraf çerçevesi yönetimi (Fotoğraflar / Kontroller / Özel Günler / Sistem / Melodiler / Tavla / Amiral).   v9
+ * picture-frame-card — ESP32 fotoğraf çerçevesi yönetimi (Fotoğraflar / Kontroller / Özel Günler / Sistem / Melodiler / Tavla / Amiral / Domino).   v10
  * picture_frame.html dosyasının dashboard kartı hâli (v2: + Özel Günler sekmesi). Kurulum:
  *   /config/www/community/picture-frame-card/picture-frame-card.js
  *   Kaynak: /local/community/picture-frame-card/picture-frame-card.js (JavaScript module)
  * Kullanım: type: custom:picture-frame-card   (seçenekler için picture-frame-kart.yaml)
  * Evde doğrudan çerçeveye, dışarıda Home Assistant (shell_command) üzerinden bağlanır; "mode: auto" ikisini kendisi seçer.
  */
-const CSS = "\n    * { box-sizing: border-box; }\n    body { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; background: #f5f7fa; color: #1e293b; margin: 0; padding: 16px; }\n    .wrap { max-width: 760px; margin: 0 auto; }\n    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }\n    .tab { flex: 1; padding: 11px 4px; border: none; border-radius: 10px; background: #e2e8f0; color: #334155; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }\n    @media (max-width: 560px) { .tab { flex: 1 1 calc(33% - 6px); font-size: 13px; padding: 10px 2px; } }\n    .tab.active { background: #2563eb; color: #fff; }\n    .card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 2px 8px rgba(0,0,0,.06); margin-bottom: 14px; }\n    h2 { font-size: 16px; margin: 0 0 12px; }\n    .upload-box { border: 2px dashed #cbd5e1; border-radius: 12px; padding: 22px 16px; text-align: center; cursor: pointer; display: block; margin-bottom: 14px; }\n    .upload-box:hover { border-color: #2563eb; }\n    #edCanvas { width: 100%; aspect-ratio: 800/480; border-radius: 10px; background: #000; touch-action: none; cursor: grab; display: block; }\n    #edCanvas.drag { cursor: grabbing; }\n    .edbtns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }\n    .ctl.sm { padding: 6px 0; }\n    .ctl.sm .nm { flex: 0 0 92px; font-size: 13px; }\n    .thumb.over { outline: 3px solid #2563eb; }\n    .thumb .badge { position: absolute; top: 6px; left: 6px; min-width: 26px; padding: 3px 7px; border-radius: 13px; background: rgba(15,23,42,.88); color: #fff; font-size: 12px; font-weight: 700; text-align: center; }\n    .thumb .mv { position: absolute; bottom: 22px; width: 30px; height: 30px; border-radius: 50%; border: none; background: rgba(37,99,235,.92); color: #fff; font-size: 13px; cursor: pointer; }\n    .thumb .mv.l { left: 6px; } .thumb .mv.r { right: 6px; }\n    .grid.sorting .thumb { cursor: grab; }\n    button.btn { padding: 11px 14px; border: none; border-radius: 10px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }\n    button.btn.full { width: 100%; }\n    button.btn.ghost { background: #e2e8f0; color: #334155; }\n    button.btn.danger { background: #dc2626; }\n    button.btn.small { padding: 7px 10px; font-size: 13px; border-radius: 8px; }\n    button:disabled { background: #94a3b8 !important; color: #fff !important; cursor: not-allowed; }\n    .status { margin-top: 10px; font-size: 13px; text-align: center; color: #475569; min-height: 18px; }\n    .status.err { color: #b91c1c; }\n    .status.ok { color: #15803d; }\n    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }\n    .thumb { position: relative; border-radius: 10px; overflow: hidden; background: #0f172a; aspect-ratio: 800/480; }\n    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }\n    .thumb .name { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px; font-size: 11px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.75)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .thumb .del { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 50%; border: none; background: rgba(220,38,38,.92); color: #fff; font-size: 16px; cursor: pointer; }\n    .row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }\n    .row:last-child { border-bottom: none; }\n    .row .info { flex: 1; min-width: 0; }\n    .row .t { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .row .s { font-size: 12px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .row .acts { display: flex; gap: 6px; flex-shrink: 0; }\n    .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }\n    .form label { font-size: 12px; color: #475569; display: block; margin-bottom: 3px; }\n    .form .full { grid-column: 1 / -1; }\n    input[type=text], input[type=number], select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; }\n    .hint { font-size: 12px; color: #64748b; margin-top: 4px; }\n    .muted { color: #64748b; font-size: 13px; }\n    .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }\n    .hidden { display: none !important; }\n    .stat { padding: 10px 0; border-bottom: 1px solid #e2e8f0; cursor: pointer; }\n    .stat:last-child { border-bottom: none; }\n    .stat .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }\n    .stat .nm { font-weight: 600; font-size: 14px; }\n    .stat .val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }\n    .stat .sub { font-size: 12px; color: #64748b; margin-top: 4px; }\n    .meter { height: 8px; border-radius: 4px; background: #e2e8f0; overflow: hidden; }\n    .meter > i { display: block; height: 100%; width: 0; background: #22c55e; transition: width .4s, background .4s; }\n    .ctl { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }\n    .ctl:last-child { border-bottom: none; }\n    .ctl .nm { flex: 0 0 150px; font-weight: 600; font-size: 14px; }\n    .ctl input[type=range] { flex: 1; }\n    .ctl select { flex: 1; }\n    .ctl .v { width: 52px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }\n\n    .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 52px; max-height: 176px; overflow-y: auto; padding: 8px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; margin: 6px 0 10px; align-content: flex-start; }\n    .chip { display: flex; flex-direction: column; align-items: center; min-width: 46px; padding: 5px 6px; border: 2px solid transparent; border-radius: 8px; background: #e0e7ff; color: #1e293b; cursor: pointer; font-family: inherit; line-height: 1.2; }\n    .chip b { font-size: 13px; } .chip i { font-size: 10px; font-style: normal; color: #475569; }\n    .chip.rest { background: #e2e8f0; } .chip.sel { border-color: #2563eb; background: #dbeafe; }\n    .seg { display: flex; gap: 4px; flex-wrap: wrap; }\n    .seg button { flex: 1; min-width: 42px; padding: 9px 4px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #334155; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }\n    .seg button.on { background: #2563eb; border-color: #2563eb; color: #fff; }\n    .piano { position: relative; height: 150px; margin: 10px 0 12px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }\n    .piano button { padding: 0; font-family: inherit; }\n    .piano .wk { position: absolute; top: 0; height: 100%; border: 1px solid #94a3b8; border-radius: 0 0 8px 8px; background: #fff; color: #64748b; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; }\n    .piano .wk:active { background: #dbeafe; }\n    .piano .wk:disabled { background: #e2e8f0; cursor: not-allowed; }\n    .piano .bk { position: absolute; top: 0; height: 62%; border: 0; border-radius: 0 0 6px 6px; background: #0f172a; cursor: pointer; z-index: 2; }\n    .piano .bk:active { background: #475569; }\n    textarea.mono { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; }\n\n    #tvBoard svg { width: 100%; height: auto; display: block; user-select: none; -webkit-user-select: none; touch-action: manipulation; }\n    .tvdie { width: 46px; height: 46px; border-radius: 10px; background: #fff; border: 1px solid #cbd5e1; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: #0f172a; }\n    .tvdie.off { opacity: .3; }\n    .tvrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }\n\n    #amOpp svg, #amOwn svg { width: 100%; height: auto; display: block; user-select: none; -webkit-user-select: none; touch-action: manipulation; }\n    #amOwn { max-width: 300px; }\n    .amgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }\n    @media (min-width: 640px) { .amgrid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; } }\n    .amship { display: inline-block; padding: 3px 9px; border-radius: 12px; background: #e2e8f0; color: #334155; font-size: 12px; margin: 2px 4px 2px 0; }\n    .amship.dead { background: #fecaca; color: #7f1d1d; text-decoration: line-through; }\n    ";
-const HTML = "<div class=\"wrap\">\n  <div class=\"tabs\">\n    <button class=\"tab active\" id=\"tabPhotos\">Fotoğraflar</button>\n    <button class=\"tab\" id=\"tabCtrl\">Kontroller</button>\n    <button class=\"tab\" id=\"tabDays\">Özel Günler</button>\n    <button class=\"tab\" id=\"tabSys\">Sistem</button>\n    <button class=\"tab\" id=\"tabMel\">Melodiler</button>\n    <button class=\"tab\" id=\"tabTv\">Tavla</button>\n    <button class=\"tab\" id=\"tabAm\">Amiral</button>\n  </div>\n\n  <!-- ============================ FOTOĞRAFLAR ============================ -->\n  <div id=\"paneP\">\n    <div class=\"card\">\n      <h2>Yeni fotoğraf</h2>\n      <label class=\"upload-box\" for=\"fileInput\">\n        <strong>Fotoğraf Seç veya Çek</strong><br />\n        <span style=\"font-size:12px;color:#64748b;\">Seçtikten sonra kırpıp yakınlaştırabilirsiniz; 800x480 boyutuna otomatik getirilir</span>\n        <input type=\"file\" id=\"fileInput\" accept=\"image/*\" hidden />\n      </label>\n\n      <div id=\"imgEditor\" class=\"hidden\">\n        <canvas id=\"edCanvas\" width=\"800\" height=\"480\"></canvas>\n        <div class=\"hint\" style=\"text-align:center\">Sürükleyerek konumlandırın · fare tekerleği / iki parmakla yakınlaştırın. Gördüğünüz kadraj çerçevede de aynen görünür.</div>\n        <div class=\"edbtns\">\n          <button class=\"btn small ghost\" id=\"edRotL\">⟲ Sola</button>\n          <button class=\"btn small ghost\" id=\"edRotR\">⟳ Sağa</button>\n          <button class=\"btn small ghost\" id=\"edFlip\">⇋ Çevir</button>\n          <button class=\"btn small ghost\" id=\"edFill\">Doldur</button>\n          <button class=\"btn small ghost\" id=\"edFit\">Sığdır</button>\n          <button class=\"btn small ghost\" id=\"edReset\">Sıfırla</button>\n          <button class=\"btn small ghost\" id=\"edCancelImg\">Vazgeç</button>\n        </div>\n        <div class=\"ctl sm\"><div class=\"nm\">Yakınlaştır</div><input type=\"range\" id=\"edZoom\" min=\"50\" max=\"400\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edZoomV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Parlaklık</div><input type=\"range\" id=\"edBr\" min=\"50\" max=\"150\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edBrV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Kontrast</div><input type=\"range\" id=\"edCt\" min=\"50\" max=\"150\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edCtV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Doygunluk</div><input type=\"range\" id=\"edSat\" min=\"0\" max=\"200\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edSatV\">%100</div></div>\n      </div>\n      <button class=\"btn full\" id=\"sendBtn\" disabled style=\"margin-top:10px\">Çerçeveye Gönder</button>\n      <div class=\"status\" id=\"upStatus\"></div>\n    </div>\n\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Çerçevedeki fotoğraflar <span class=\"muted\" id=\"photoCount\"></span></h2>\n        <div style=\"display:flex;gap:6px\">\n          <button class=\"btn small danger\" id=\"delCurBtn\" title=\"Çerçevede şu an görünen fotoğrafı siler\">Aktifi sil</button>\n          <button class=\"btn small ghost\" id=\"sortBtn\">Sırala</button>\n          <button class=\"btn small ghost\" id=\"refreshBtn\">Yenile</button>\n        </div>\n      </div>\n      <div id=\"sortBar\" class=\"hidden\" style=\"margin-bottom:10px\">\n        <div class=\"edbtns\" style=\"margin-top:0\">\n          <button class=\"btn small ghost\" id=\"sortShuffle\">Karıştır</button>\n          <button class=\"btn small ghost\" id=\"sortReverse\">Ters çevir</button>\n          <button class=\"btn small ghost\" id=\"sortAz\">A → Z</button>\n          <button class=\"btn small ghost\" id=\"sortDefault\">Varsayılan</button>\n          <button class=\"btn small\" id=\"sortSave\" disabled>Sırayı kaydet</button>\n        </div>\n        <div class=\"hint\">Fotoğrafları sürükleyin veya ◀ ▶ ile taşıyın; çerçevede bu sırayla gösterilir. Yeni yüklenenler sona eklenir. \"Varsayılan\" yükleme sırasına döndürür.</div>\n      </div>\n      <div class=\"grid\" id=\"photoGrid\"></div>\n      <div class=\"status\" id=\"listStatus\"></div>\n    </div>\n  </div>\n\n  <!-- ============================ KONTROLLER ============================ -->\n  <div id=\"paneC\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Kartlar <span class=\"muted\" id=\"cardCount\"></span></h2>\n        <button class=\"btn small\" id=\"addBtn\">+ Kart ekle</button>\n      </div>\n      <div id=\"cardList\"></div>\n      <div class=\"status\" id=\"cfgStatus\"></div>\n      <button class=\"btn full\" id=\"saveCfgBtn\" disabled style=\"margin-top:10px\">Kaydet ve çerçeveyi yeniden başlat</button>\n      <div class=\"hint\" style=\"text-align:center\">Kaydedince çerçeve ~10 sn içinde yeniden başlar ve yeni kartları yükler.</div>\n    </div>\n\n    <div class=\"card hidden\" id=\"editor\">\n      <h2 id=\"editorTitle\">Kart</h2>\n      <div class=\"form\">\n        <div class=\"full\">\n          <label>Home Assistant varlığı (yazarak arayın)</label>\n          <input type=\"text\" id=\"fEntity\" list=\"entityList\" placeholder=\"light.salon\" autocomplete=\"off\" />\n          <datalist id=\"entityList\"></datalist>\n          <div class=\"hint\" id=\"entityState\"></div>\n        </div>\n        <div><label>Kart adı</label><input type=\"text\" id=\"fName\" maxlength=\"40\" /></div>\n        <div><label>Simge</label><select id=\"fIcon\"></select></div>\n        <div>\n          <label>Tür</label>\n          <select id=\"fKind\">\n            <option value=\"toggle\">Aç / Kapat (durum gösterir)</option>\n            <option value=\"call\">Tek dokunuşluk (sahne, betik, düğme)</option>\n            <option value=\"show\">Sadece göster (sensör vb.)</option>\n          </select>\n        </div>\n        <div><label>HA hizmeti</label><input type=\"text\" id=\"fSvc\" placeholder=\"light.toggle\" /></div>\n        <div><label>Öznitelik (isteğe bağlı)</label><input type=\"text\" id=\"fAttr\" placeholder=\"current_temperature\" /></div>\n        <div><label>Birim (isteğe bağlı)</label><input type=\"text\" id=\"fUnit\" maxlength=\"8\" placeholder=\"°C\" /></div>\n        <div class=\"full\">\n          <label style=\"display:flex;gap:8px;align-items:center;font-size:13px;color:#1e293b\">\n            <input type=\"checkbox\" id=\"fLong\" /> Yanlışlıkla basılmasın: yalnızca basılı tutunca çalışsın (kapı, garaj vb.)\n          </label>\n        </div>\n      </div>\n      <div class=\"status\" id=\"edStatus\"></div>\n      <div style=\"display:flex;gap:8px;margin-top:10px\">\n        <button class=\"btn\" id=\"edOk\" style=\"flex:1\">Tamam</button>\n        <button class=\"btn ghost\" id=\"edCancel\" style=\"flex:1\">Vazgeç</button>\n      </div>\n    </div>\n  </div>\n\n  <!-- ============================ ÖZEL GÜNLER ============================ -->\n  <div id=\"paneD\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Özel günler <span class=\"muted\" id=\"dayCount\"></span></h2>\n        <button class=\"btn small\" id=\"dayAddBtn\">+ Gün ekle</button>\n      </div>\n      <div class=\"hint\" style=\"margin:0 0 10px\">Çerçeve her gün sabah 08:00'de o günün kutlamasını tam ekran gösterir (ekran kapalıysa açar). \"Teşekkürler\" düğmesine basılana kadar ekranda kalır; kapatılan kutlama aynı gün tekrar çıkmaz.</div>\n      <div id=\"dayList\"></div>\n      <button class=\"btn full\" id=\"daySaveBtn\" disabled style=\"margin-top:12px\">Çerçeveye kaydet</button>\n      <div class=\"status\" id=\"dayStatus\"></div>\n    </div>\n\n    <div class=\"card hidden\" id=\"dayEditor\">\n      <h2 id=\"dayEdTitle\">Yeni gün</h2>\n      <div class=\"form\">\n        <div class=\"full\"><label>Tür</label><select id=\"dType\"></select></div>\n        <div id=\"dNameBox\"><label id=\"dNameLbl\">İsim (isteğe bağlı)</label><input type=\"text\" id=\"dName\" maxlength=\"24\" /></div>\n        <div id=\"dHeadBox\"><label>Başlık (isteğe bağlı)</label><input type=\"text\" id=\"dHead\" maxlength=\"40\" /></div>\n        <div class=\"full\" id=\"dDateBox\">\n          <label>Tarih</label>\n          <div style=\"display:flex;gap:8px\">\n            <select id=\"dDay\" style=\"flex:1\"></select>\n            <select id=\"dMon\" style=\"flex:2\"></select>\n            <input type=\"number\" id=\"dYear\" placeholder=\"Yıl (isteğe bağlı)\" min=\"1900\" max=\"2100\" style=\"flex:2\" />\n          </div>\n          <div class=\"hint\" id=\"dDateHint\">Yıl yazarsanız ekranda yaş / kaçıncı yıl dönümü olduğu da görünür.</div>\n        </div>\n        <div class=\"full\">\n          <label>Kutlama melodisi</label>\n          <div style=\"display:flex;gap:8px\"><select id=\"dSnd\" style=\"flex:1\"></select><button class=\"btn small ghost\" id=\"dSndPlay\">Çal</button></div>\n          <div class=\"hint\">Melodileri \"Melodiler\" sekmesinde oluşturabilirsiniz. Çerçevede \"Ses\" açıksa ve sessiz saatler (23:00-07:00) dışındaysa çalar.</div>\n        </div>\n        <div class=\"full\">\n          <label>Mesaj (boşsa hazır mesaj kullanılır) <span class=\"muted\" id=\"dMsgCnt\"></span></label>\n          <textarea id=\"dMsg\" rows=\"3\" maxlength=\"150\" style=\"width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;font-family:inherit\"></textarea>\n        </div>\n      </div>\n      <div class=\"hint\" style=\"margin-top:10px\">Önizleme (çerçevedeki görünümün yaklaşık hali; çerçevede simgeler hareketli süzülür):</div>\n      <div id=\"dPrev\" style=\"position:relative;overflow:hidden;border-radius:10px;aspect-ratio:800/480;margin-top:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px\">\n        <span id=\"dPrevFl\" style=\"position:absolute;inset:0;pointer-events:none\"></span>\n        <div id=\"dPrevHero\" style=\"display:flex;gap:18px;align-items:center;z-index:1;line-height:0\"></div>\n        <div id=\"dPrevHead\" style=\"font-weight:700;color:#fff;text-align:center;z-index:1\"></div>\n        <div id=\"dPrevSub\" style=\"text-align:center;z-index:1;font-size:13px\"></div>\n        <div id=\"dPrevMsg\" style=\"text-align:center;max-width:82%;z-index:1;font-size:13px\"></div>\n        <div id=\"dPrevBtn\" style=\"margin-top:4px;padding:8px 26px;border-radius:12px;font-weight:600;font-size:14px;z-index:1\">Teşekkürler</div>\n      </div>\n      <div class=\"edbtns\" style=\"margin-top:12px\">\n        <button class=\"btn\" id=\"dOk\">Tamam</button>\n        <button class=\"btn ghost\" id=\"dTest\">Çerçevede önizle</button>\n        <button class=\"btn ghost\" id=\"dCancel\">İptal</button>\n      </div>\n      <div class=\"status\" id=\"dEdStatus\"></div>\n    </div>\n  </div>\n\n  <!-- ============================ SİSTEM ============================ -->\n  <div id=\"paneS\" class=\"hidden\">\n    <div class=\"card\">\n      <h2>Sistem durumu <span class=\"muted\" style=\"font-weight:400\">· geçmiş grafiği için bir satıra dokunun</span></h2>\n      <div id=\"sysStats\"></div>\n      <div class=\"status\" id=\"sysNote\"></div>\n    </div>\n    <div class=\"card\">\n      <h2>Ayarlar</h2>\n      <div class=\"ctl\">\n        <div class=\"nm\">Slayt süresi</div>\n        <select id=\"sysPeriod\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Ekran parlaklığı</div>\n        <input type=\"range\" id=\"sysBright\" min=\"10\" max=\"100\" step=\"5\" value=\"100\" />\n        <div class=\"v\" id=\"sysBrightV\">%100</div>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Aktif ekran <span class=\"muted\" style=\"font-weight:400\">· şu an gösterilen</span></div>\n        <select id=\"sysScreen\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Açılış ekranı <span class=\"muted\" style=\"font-weight:400\">· açılışta ve boşta dönülen</span></div>\n        <select id=\"sysDefScreen\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Çerçeve</div>\n        <button class=\"btn danger\" id=\"sysRestart\">Yeniden başlat</button>\n      </div>\n      <div class=\"status\" id=\"sysCtlStatus\"></div>\n    </div>\n    <div class=\"card\">\n      <h2>Uçak radarı haritası</h2>\n      <div class=\"muted\" style=\"margin-bottom:8px\">Çerçevedeki radar ekranının \"Harita\" görünümü için arka plan oluşturur ve çerçeveye yükler (bir kez yeterli). Merkez evinizin konumudur.</div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Merkez (enlem, boylam)</div>\n        <input type=\"number\" id=\"mapLat\" step=\"0.0001\" placeholder=\"enlem\" />\n        <input type=\"number\" id=\"mapLon\" step=\"0.0001\" placeholder=\"boylam\" />\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Yarıçap (km)</div>\n        <input type=\"number\" id=\"mapR\" min=\"5\" max=\"400\" step=\"1\" value=\"50\" />\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Harita stili</div>\n        <select id=\"mapStyle\">\n          <option value=\"dark\">Koyu gri (şehir adlı) - önerilen</option>\n          <option value=\"darknl\">Koyu gri (etiketsiz)</option>\n          <option value=\"street\">Renkli sokak haritası (Esri) - canlı</option>\n          <option value=\"topo\">Renkli arazi / topoğrafya (Esri) - canlı</option>\n          <option value=\"satlbl\">Uydu + yer adları (Esri) - canlı</option>\n          <option value=\"sat\">Uydu (Esri)</option>\n          <option value=\"osm\">Standart (OpenStreetMap)</option>\n        </select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Karartma</div>\n        <input type=\"range\" id=\"mapDim\" min=\"0\" max=\"70\" step=\"5\" value=\"0\" />\n        <div class=\"v\" id=\"mapDimV\">%0</div>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Canlılık (renk doygunluğu)</div>\n        <input type=\"range\" id=\"mapVib\" min=\"0\" max=\"100\" step=\"5\" value=\"0\" />\n        <div class=\"v\" id=\"mapVibV\">%0</div>\n      </div>\n      <div style=\"text-align:center;margin:10px 0\"><canvas id=\"mapCv\" width=\"376\" height=\"376\" style=\"width:260px;height:260px;border-radius:50%;background:#0b1220\"></canvas></div>\n      <div style=\"display:flex;gap:8px\">\n        <button class=\"btn ghost\" id=\"mapPreview\" style=\"flex:1\">Önizle</button>\n        <button class=\"btn\" id=\"mapSend\" style=\"flex:1\">Çerçeveye yükle</button>\n      </div>\n      <div class=\"status\" id=\"mapStatus\"></div>\n      <div class=\"muted\" style=\"margin-top:6px;font-size:12px\">Yarıçap, Home Assistant otomasyonundaki değerle (50) aynı olmalı; farklı yarıçap için yeniden oluşturup yükleyin. Harita verileri: Esri, HERE, Garmin, © OpenStreetMap katkıcıları.</div>\n    </div>\n  </div>\n\n  <!-- ============================ MELODİLER ============================ -->\n  <div id=\"paneM\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Melodilerim <span class=\"muted\" id=\"melCount\"></span></h2>\n        <button class=\"btn small\" id=\"melAddBtn\">+ Yeni melodi</button>\n      </div>\n      <div class=\"hint\" style=\"margin:0 0 10px\">Burada oluşturduğunuz melodiler çerçevenin SD kartına kaydedilir. Özel Günler'de bir kutlamaya atayabilir ya da buradan çerçevede çaldırabilirsiniz. Çerçevedeki buzzer küçük ve tek sesli: orta/tiz notalar (oktav 5-7) en iyi duyulur. Tarayıcıdaki dinleme yalnızca fikir verir, gerçek ses farklı olabilir.</div>\n      <div id=\"melList\"></div>\n      <button class=\"btn full\" id=\"melSaveBtn\" disabled style=\"margin-top:12px\">Çerçeveye kaydet</button>\n      <div class=\"status\" id=\"melStatus\"></div>\n    </div>\n\n    <div class=\"card hidden\" id=\"melEditor\">\n      <h2 id=\"melEdTitle\">Yeni melodi</h2>\n      <div class=\"form\">\n        <div class=\"full\"><label>Melodi adı</label><input type=\"text\" id=\"mName\" maxlength=\"20\" placeholder=\"Örn. Bizim şarkı\" /></div>\n        <div class=\"full\"><label>Tempo: <b id=\"mBpmV\">120</b> (dakikada vuruş)</label><input type=\"range\" id=\"mBpm\" min=\"30\" max=\"300\" step=\"5\" value=\"120\" style=\"width:100%\" /></div>\n      </div>\n      <div class=\"hint\" style=\"margin-top:12px\">Notalar. Dokunarak seçin; yeni nota seçili notanın arkasına eklenir (seçim yoksa sona). Nota seçiliyken süre ve oktav değişirse o notaya da uygulanır.</div>\n      <div class=\"chips\" id=\"mChips\"></div>\n      <div class=\"hint\" id=\"mInfo\" style=\"margin:0 0 8px\"></div>\n\n      <div class=\"muted\" style=\"margin:6px 0 4px\">Süre</div>\n      <div class=\"seg\" id=\"mDurs\"></div>\n      <div class=\"muted\" style=\"margin:10px 0 4px\">Oktav (4 çok kısık, 5-7 önerilir)</div>\n      <div class=\"seg\" id=\"mOcts\"></div>\n      <div class=\"edbtns\">\n        <button class=\"btn small ghost\" id=\"mDot\">Noktalı (1,5 kat)</button>\n        <button class=\"btn small ghost\" id=\"mRest\">+ Es (sessizlik)</button>\n        <button class=\"btn small ghost\" id=\"mDel\">⌫ Sil</button>\n        <button class=\"btn small ghost\" id=\"mClear\">Temizle</button>\n      </div>\n\n      <div class=\"piano\" id=\"mPiano\"></div>\n\n      <div class=\"edbtns\">\n        <button class=\"btn\" id=\"mOk\">Tamam</button>\n        <button class=\"btn ghost\" id=\"mListen\">▶ Tarayıcıda dinle</button>\n        <button class=\"btn ghost\" id=\"mPlayFrame\">🔊 Çerçevede çal</button>\n        <button class=\"btn ghost\" id=\"mCancel\">İptal</button>\n      </div>\n      <div class=\"status\" id=\"mStatus\"></div>\n\n      <details style=\"margin-top:10px\">\n        <summary class=\"muted\" style=\"cursor:pointer\">RTTTL metni (isteğe bağlı: kopyalama / içe aktarma)</summary>\n        <textarea class=\"mono\" id=\"mText\" rows=\"4\" style=\"margin-top:6px\"></textarea>\n        <button class=\"btn small ghost\" id=\"mImport\" style=\"margin-top:6px\">Metinden yükle</button>\n      </details>\n    </div>\n  </div>\n\n  <!-- ============================ TAVLA ============================ -->\n  <div id=\"paneT\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Tavla <span class=\"muted\" id=\"tvTurn\"></span></h2>\n        <button class=\"btn small ghost\" id=\"tvNew\">Yeni oyun</button>\n      </div>\n      <div class=\"hint\" id=\"tvMsg\" style=\"margin:0 0 8px\"></div>\n      <div id=\"tvBoard\"></div>\n      <div class=\"tvrow\">\n        <div id=\"tvDice\" style=\"display:flex;gap:8px\"></div>\n        <button class=\"btn\" id=\"tvRoll\" disabled>Zar At</button>\n      </div>\n      <div class=\"hint\" id=\"tvHint\" style=\"margin-top:10px\"></div>\n      <div class=\"status\" id=\"tvStatus\"></div>\n      <div class=\"hint\" style=\"margin-top:6px\">Sen siyahsın ve tahta senin gözünden görünür (evin sağ altta). Çerçevedeki oyuncu beyazdır. Normal tavla kuralları: kırılan taş önce girer, tüm taşlar eve gelince toplanır, mümkünse iki zar da oynanır. Hamle geri alınmaz.</div>\n    </div>\n  </div>\n\n  <!-- ============================ AMİRAL BATTI ============================ -->\n  <div id=\"paneA\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Amiral Battı <span class=\"muted\" id=\"amTurn\"></span></h2>\n        <button class=\"btn small ghost\" id=\"amNew\">Yeni oyun</button>\n      </div>\n      <div class=\"hint\" id=\"amMsg\" style=\"margin:0 0 8px\"></div>\n      <div class=\"amgrid\">\n        <div>\n          <div class=\"muted\" style=\"margin-bottom:4px\">Rakip denizi <span id=\"amOppN\"></span></div>\n          <div id=\"amOpp\"></div>\n          <div class=\"tvrow\">\n            <button class=\"btn\" id=\"amFire\" disabled>Ateş</button>\n            <button class=\"btn ghost\" id=\"amShuf\" disabled>Filomu karıştır</button>\n          </div>\n        </div>\n        <div>\n          <div class=\"muted\" style=\"margin-bottom:4px\">Filom</div>\n          <div id=\"amOwn\"></div>\n          <div class=\"muted\" style=\"margin:10px 0 2px\">Rakip filosu</div>\n          <div id=\"amFleet\"></div>\n          <div class=\"muted\" style=\"margin:8px 0 2px\">Benim filom</div>\n          <div id=\"amFleetMe\"></div>\n        </div>\n      </div>\n      <div class=\"hint\" id=\"amHint\" style=\"margin-top:10px\"></div>\n      <div class=\"status\" id=\"amStatus\"></div>\n      <div class=\"hint\" style=\"margin-top:6px\">Sen kart tarafındaki oyuncusun, çerçevedeki oyuncu karşı taraf. Her sırada tek atış (isabet de sırayı geçirir). Rakibin gemilerini yalnızca vurdukça görürsün. İlk atıştan önce filonu istediğin kadar karıştırabilirsin. Oyun durumu çerçevenin belleğindedir; çerçeve yeniden başlarsa oyun silinir.</div>\n    </div>\n  </div>\n\n  <div class=\"card\" style=\"padding:12px\">\n    <div class=\"muted\" style=\"margin-bottom:6px\">Çerçeve bağlantısı</div>\n    <div style=\"display:flex;gap:8px\">\n      <input type=\"text\" id=\"frameUrl\" />\n      <select id=\"modeSel\" style=\"max-width:190px\">\n        <option value=\"auto\">Otomatik</option>\n        <option value=\"direct\">Doğrudan (ev ağı)</option>\n        <option value=\"ha\">HA üzerinden (uzaktan)</option>\n      </select>\n      <button class=\"btn small ghost\" id=\"saveUrl\">Kaydet</button>\n    </div>\n    <div class=\"hint\" id=\"connHint\"></div>\n  </div>\n</div>";
+const CSS = "\n    * { box-sizing: border-box; }\n    body { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; background: #f5f7fa; color: #1e293b; margin: 0; padding: 16px; }\n    .wrap { max-width: 760px; margin: 0 auto; }\n    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }\n    .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 2px 8px; border: none; border-radius: 12px; background: #e2e8f0; color: #334155; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; font-family: inherit; }\n    .tab svg { width: 22px; height: 22px; display: block; }\n    @media (min-width: 640px) { .tabs { grid-template-columns: repeat(7, 1fr); } .tab { font-size: 13px; } }\n    .gm-list { display: flex; flex-direction: column; gap: 10px; }\n    .gm { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; cursor: pointer; text-align: left; font-family: inherit; }\n    .gm:active { background: #f1f5f9; }\n    .gm-ic { width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }\n    .gm-ic svg { width: 28px; height: 28px; }\n    .gm-tx { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }\n    .gm-tx b { font-size: 15px; color: #0f172a; }\n    .gm-tx i { font-style: normal; font-size: 12px; color: #64748b; }\n    .gm-ch { color: #94a3b8; display: flex; }\n    .gm-ch svg { width: 22px; height: 22px; }\n    .gbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }\n    .gbar b { font-size: 16px; }\n    .gbar button { display: flex; align-items: center; gap: 2px; }\n    .gbar button svg { width: 18px; height: 18px; }\n    .tab.active { background: #2563eb; color: #fff; }\n    .card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 2px 8px rgba(0,0,0,.06); margin-bottom: 14px; }\n    h2 { font-size: 16px; margin: 0 0 12px; }\n    .upload-box { border: 2px dashed #cbd5e1; border-radius: 12px; padding: 22px 16px; text-align: center; cursor: pointer; display: block; margin-bottom: 14px; }\n    .upload-box:hover { border-color: #2563eb; }\n    #edCanvas { width: 100%; aspect-ratio: 800/480; border-radius: 10px; background: #000; touch-action: none; cursor: grab; display: block; }\n    #edCanvas.drag { cursor: grabbing; }\n    .edbtns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }\n    .ctl.sm { padding: 6px 0; }\n    .ctl.sm .nm { flex: 0 0 92px; font-size: 13px; }\n    .thumb.over { outline: 3px solid #2563eb; }\n    .thumb .badge { position: absolute; top: 6px; left: 6px; min-width: 26px; padding: 3px 7px; border-radius: 13px; background: rgba(15,23,42,.88); color: #fff; font-size: 12px; font-weight: 700; text-align: center; }\n    .thumb .mv { position: absolute; bottom: 22px; width: 30px; height: 30px; border-radius: 50%; border: none; background: rgba(37,99,235,.92); color: #fff; font-size: 13px; cursor: pointer; }\n    .thumb .mv.l { left: 6px; } .thumb .mv.r { right: 6px; }\n    .grid.sorting .thumb { cursor: grab; }\n    button.btn { padding: 11px 14px; border: none; border-radius: 10px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }\n    button.btn.full { width: 100%; }\n    button.btn.ghost { background: #e2e8f0; color: #334155; }\n    button.btn.danger { background: #dc2626; }\n    button.btn.small { padding: 7px 10px; font-size: 13px; border-radius: 8px; }\n    button:disabled { background: #94a3b8 !important; color: #fff !important; cursor: not-allowed; }\n    .status { margin-top: 10px; font-size: 13px; text-align: center; color: #475569; min-height: 18px; }\n    .status.err { color: #b91c1c; }\n    .status.ok { color: #15803d; }\n    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }\n    .thumb { position: relative; border-radius: 10px; overflow: hidden; background: #0f172a; aspect-ratio: 800/480; }\n    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }\n    .thumb .name { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px; font-size: 11px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.75)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .thumb .del { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 50%; border: none; background: rgba(220,38,38,.92); color: #fff; font-size: 16px; cursor: pointer; }\n    .row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }\n    .row:last-child { border-bottom: none; }\n    .row .info { flex: 1; min-width: 0; }\n    .row .t { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .row .s { font-size: 12px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .row .acts { display: flex; gap: 6px; flex-shrink: 0; }\n    .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }\n    .form label { font-size: 12px; color: #475569; display: block; margin-bottom: 3px; }\n    .form .full { grid-column: 1 / -1; }\n    input[type=text], input[type=number], select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; }\n    .hint { font-size: 12px; color: #64748b; margin-top: 4px; }\n    .muted { color: #64748b; font-size: 13px; }\n    .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }\n    .hidden { display: none !important; }\n    .stat { padding: 10px 0; border-bottom: 1px solid #e2e8f0; cursor: pointer; }\n    .stat:last-child { border-bottom: none; }\n    .stat .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }\n    .stat .nm { font-weight: 600; font-size: 14px; }\n    .stat .val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }\n    .stat .sub { font-size: 12px; color: #64748b; margin-top: 4px; }\n    .meter { height: 8px; border-radius: 4px; background: #e2e8f0; overflow: hidden; }\n    .meter > i { display: block; height: 100%; width: 0; background: #22c55e; transition: width .4s, background .4s; }\n    .ctl { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }\n    .ctl:last-child { border-bottom: none; }\n    .ctl .nm { flex: 0 0 150px; font-weight: 600; font-size: 14px; }\n    .ctl input[type=range] { flex: 1; }\n    .ctl select { flex: 1; }\n    .ctl .v { width: 52px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }\n\n    .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 52px; max-height: 176px; overflow-y: auto; padding: 8px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; margin: 6px 0 10px; align-content: flex-start; }\n    .chip { display: flex; flex-direction: column; align-items: center; min-width: 46px; padding: 5px 6px; border: 2px solid transparent; border-radius: 8px; background: #e0e7ff; color: #1e293b; cursor: pointer; font-family: inherit; line-height: 1.2; }\n    .chip b { font-size: 13px; } .chip i { font-size: 10px; font-style: normal; color: #475569; }\n    .chip.rest { background: #e2e8f0; } .chip.sel { border-color: #2563eb; background: #dbeafe; }\n    .seg { display: flex; gap: 4px; flex-wrap: wrap; }\n    .seg button { flex: 1; min-width: 42px; padding: 9px 4px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #334155; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }\n    .seg button.on { background: #2563eb; border-color: #2563eb; color: #fff; }\n    .piano { position: relative; height: 150px; margin: 10px 0 12px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }\n    .piano button { padding: 0; font-family: inherit; }\n    .piano .wk { position: absolute; top: 0; height: 100%; border: 1px solid #94a3b8; border-radius: 0 0 8px 8px; background: #fff; color: #64748b; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; }\n    .piano .wk:active { background: #dbeafe; }\n    .piano .wk:disabled { background: #e2e8f0; cursor: not-allowed; }\n    .piano .bk { position: absolute; top: 0; height: 62%; border: 0; border-radius: 0 0 6px 6px; background: #0f172a; cursor: pointer; z-index: 2; }\n    .piano .bk:active { background: #475569; }\n    textarea.mono { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; }\n\n    #tvBoard svg { width: 100%; height: auto; display: block; user-select: none; -webkit-user-select: none; touch-action: manipulation; }\n    .tvdie { width: 46px; height: 46px; border-radius: 10px; background: #fff; border: 1px solid #cbd5e1; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: #0f172a; }\n    .tvdie.off { opacity: .3; }\n    .tvrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }\n\n    #amOpp svg, #amOwn svg { width: 100%; height: auto; display: block; user-select: none; -webkit-user-select: none; touch-action: manipulation; }\n    #amOwn { max-width: 300px; }\n    .amgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }\n    @media (min-width: 640px) { .amgrid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; } }\n    .amship { display: inline-block; padding: 3px 9px; border-radius: 12px; background: #e2e8f0; color: #334155; font-size: 12px; margin: 2px 4px 2px 0; }\n    .amship.dead { background: #fecaca; color: #7f1d1d; text-decoration: line-through; }\n\n    #dmChain svg, #dmHand svg, #dmOpp svg { width: 100%; height: auto; display: block; user-select: none; -webkit-user-select: none; touch-action: manipulation; }\n    #dmOpp svg { max-width: 560px; }\n    .dmbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }\n    .dmscore { font-weight: 600; }\n      ";
+const HTML = "<div class=\"wrap\">\n  <div class=\"tabs\">\n    <button class=\"tab active\" id=\"tabPhotos\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M22,16V4A2,2 0 0,0 20,2H8A2,2 0 0,0 6,4V16A2,2 0 0,0 8,18H20A2,2 0 0,0 22,16M11,12L13.03,14.71L16,11L20,16H8M2,6V20A2,2 0 0,0 4,22H18V20H4V6\"/></svg><span>Fotoğraflar</span></button>\n    <button class=\"tab\" id=\"tabCtrl\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M8 13C6.14 13 4.59 14.28 4.14 16H2V18H4.14C4.59 19.72 6.14 21 8 21S11.41 19.72 11.86 18H22V16H11.86C11.41 14.28 9.86 13 8 13M8 19C6.9 19 6 18.1 6 17C6 15.9 6.9 15 8 15S10 15.9 10 17C10 18.1 9.1 19 8 19M19.86 6C19.41 4.28 17.86 3 16 3S12.59 4.28 12.14 6H2V8H12.14C12.59 9.72 14.14 11 16 11S19.41 9.72 19.86 8H22V6H19.86M16 9C14.9 9 14 8.1 14 7C14 5.9 14.9 5 16 5S18 5.9 18 7C18 8.1 17.1 9 16 9Z\"/></svg><span>Kontroller</span></button>\n    <button class=\"tab\" id=\"tabDays\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M12,6C13.11,6 14,5.1 14,4C14,3.62 13.9,3.27 13.71,2.97L12,0L10.29,2.97C10.1,3.27 10,3.62 10,4A2,2 0 0,0 12,6M16.6,16L15.53,14.92L14.45,16C13.15,17.29 10.87,17.3 9.56,16L8.5,14.92L7.4,16C6.75,16.64 5.88,17 4.96,17C4.23,17 3.56,16.77 3,16.39V21A1,1 0 0,0 4,22H20A1,1 0 0,0 21,21V16.39C20.44,16.77 19.77,17 19.04,17C18.12,17 17.25,16.64 16.6,16M18,9H13V7H11V9H6A3,3 0 0,0 3,12V13.54C3,14.62 3.88,15.5 4.96,15.5C5.5,15.5 6,15.3 6.34,14.93L8.5,12.8L10.61,14.93C11.35,15.67 12.64,15.67 13.38,14.93L15.5,12.8L17.65,14.93C18,15.3 18.5,15.5 19.03,15.5C20.11,15.5 21,14.62 21,13.54V12A3,3 0 0,0 18,9Z\"/></svg><span>Özel Günler</span></button>\n    <button class=\"tab\" id=\"tabMel\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M12 3V13.55C11.41 13.21 10.73 13 10 13C7.79 13 6 14.79 6 17S7.79 21 10 21 14 19.21 14 17V7H18V3H12Z\"/></svg><span>Melodiler</span></button>\n    <button class=\"tab\" id=\"tabMk\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z\"/></svg><span>Mektup</span></button>\n    <button class=\"tab\" id=\"tabGames\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M7,6H17A6,6 0 0,1 23,12A6,6 0 0,1 17,18C15.22,18 13.63,17.23 12.53,16H11.47C10.37,17.23 8.78,18 7,18A6,6 0 0,1 1,12A6,6 0 0,1 7,6M6,9V11H4V13H6V15H8V13H10V11H8V9H6M15.5,12A1.5,1.5 0 0,0 14,13.5A1.5,1.5 0 0,0 15.5,15A1.5,1.5 0 0,0 17,13.5A1.5,1.5 0 0,0 15.5,12M18.5,9A1.5,1.5 0 0,0 17,10.5A1.5,1.5 0 0,0 18.5,12A1.5,1.5 0 0,0 20,10.5A1.5,1.5 0 0,0 18.5,9Z\"/></svg><span>Oyunlar</span></button>\n    <button class=\"tab\" id=\"tabSys\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z\"/></svg><span>Sistem</span></button>\n  </div>\n\n  <!-- ============================ FOTOĞRAFLAR ============================ -->\n  <div id=\"paneP\">\n    <div class=\"card\">\n      <h2>Yeni fotoğraf</h2>\n      <label class=\"upload-box\" for=\"fileInput\">\n        <strong>Fotoğraf Seç veya Çek</strong><br />\n        <span style=\"font-size:12px;color:#64748b;\">Seçtikten sonra kırpıp yakınlaştırabilirsiniz; 800x480 boyutuna otomatik getirilir</span>\n        <input type=\"file\" id=\"fileInput\" accept=\"image/*\" hidden />\n      </label>\n\n      <div id=\"imgEditor\" class=\"hidden\">\n        <canvas id=\"edCanvas\" width=\"800\" height=\"480\"></canvas>\n        <div class=\"hint\" style=\"text-align:center\">Sürükleyerek konumlandırın · fare tekerleği / iki parmakla yakınlaştırın. Gördüğünüz kadraj çerçevede de aynen görünür.</div>\n        <div class=\"edbtns\">\n          <button class=\"btn small ghost\" id=\"edRotL\">⟲ Sola</button>\n          <button class=\"btn small ghost\" id=\"edRotR\">⟳ Sağa</button>\n          <button class=\"btn small ghost\" id=\"edFlip\">⇋ Çevir</button>\n          <button class=\"btn small ghost\" id=\"edFill\">Doldur</button>\n          <button class=\"btn small ghost\" id=\"edFit\">Sığdır</button>\n          <button class=\"btn small ghost\" id=\"edReset\">Sıfırla</button>\n          <button class=\"btn small ghost\" id=\"edCancelImg\">Vazgeç</button>\n        </div>\n        <div class=\"ctl sm\"><div class=\"nm\">Yakınlaştır</div><input type=\"range\" id=\"edZoom\" min=\"50\" max=\"400\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edZoomV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Parlaklık</div><input type=\"range\" id=\"edBr\" min=\"50\" max=\"150\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edBrV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Kontrast</div><input type=\"range\" id=\"edCt\" min=\"50\" max=\"150\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edCtV\">%100</div></div>\n        <div class=\"ctl sm edf\"><div class=\"nm\">Doygunluk</div><input type=\"range\" id=\"edSat\" min=\"0\" max=\"200\" step=\"1\" value=\"100\" /><div class=\"v\" id=\"edSatV\">%100</div></div>\n      </div>\n      <button class=\"btn full\" id=\"sendBtn\" disabled style=\"margin-top:10px\">Çerçeveye Gönder</button>\n      <div class=\"status\" id=\"upStatus\"></div>\n    </div>\n\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Çerçevedeki fotoğraflar <span class=\"muted\" id=\"photoCount\"></span></h2>\n        <div style=\"display:flex;gap:6px\">\n          <button class=\"btn small danger\" id=\"delCurBtn\" title=\"Çerçevede şu an görünen fotoğrafı siler\">Aktifi sil</button>\n          <button class=\"btn small ghost\" id=\"sortBtn\">Sırala</button>\n          <button class=\"btn small ghost\" id=\"refreshBtn\">Yenile</button>\n        </div>\n      </div>\n      <div id=\"sortBar\" class=\"hidden\" style=\"margin-bottom:10px\">\n        <div class=\"edbtns\" style=\"margin-top:0\">\n          <button class=\"btn small ghost\" id=\"sortShuffle\">Karıştır</button>\n          <button class=\"btn small ghost\" id=\"sortReverse\">Ters çevir</button>\n          <button class=\"btn small ghost\" id=\"sortAz\">A → Z</button>\n          <button class=\"btn small ghost\" id=\"sortDefault\">Varsayılan</button>\n          <button class=\"btn small\" id=\"sortSave\" disabled>Sırayı kaydet</button>\n        </div>\n        <div class=\"hint\">Fotoğrafları sürükleyin veya ◀ ▶ ile taşıyın; çerçevede bu sırayla gösterilir. Yeni yüklenenler sona eklenir. \"Varsayılan\" yükleme sırasına döndürür.</div>\n      </div>\n      <div class=\"grid\" id=\"photoGrid\"></div>\n      <div class=\"status\" id=\"listStatus\"></div>\n    </div>\n  </div>\n\n  <!-- ============================ KONTROLLER ============================ -->\n  <div id=\"paneC\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Kartlar <span class=\"muted\" id=\"cardCount\"></span></h2>\n        <button class=\"btn small\" id=\"addBtn\">+ Kart ekle</button>\n      </div>\n      <div id=\"cardList\"></div>\n      <div class=\"status\" id=\"cfgStatus\"></div>\n      <button class=\"btn full\" id=\"saveCfgBtn\" disabled style=\"margin-top:10px\">Kaydet ve çerçeveyi yeniden başlat</button>\n      <div class=\"hint\" style=\"text-align:center\">Kaydedince çerçeve ~10 sn içinde yeniden başlar ve yeni kartları yükler.</div>\n    </div>\n\n    <div class=\"card hidden\" id=\"editor\">\n      <h2 id=\"editorTitle\">Kart</h2>\n      <div class=\"form\">\n        <div class=\"full\">\n          <label>Home Assistant varlığı (yazarak arayın)</label>\n          <input type=\"text\" id=\"fEntity\" list=\"entityList\" placeholder=\"light.salon\" autocomplete=\"off\" />\n          <datalist id=\"entityList\"></datalist>\n          <div class=\"hint\" id=\"entityState\"></div>\n        </div>\n        <div><label>Kart adı</label><input type=\"text\" id=\"fName\" maxlength=\"40\" /></div>\n        <div><label>Simge</label><select id=\"fIcon\"></select></div>\n        <div>\n          <label>Tür</label>\n          <select id=\"fKind\">\n            <option value=\"toggle\">Aç / Kapat (durum gösterir)</option>\n            <option value=\"call\">Tek dokunuşluk (sahne, betik, düğme)</option>\n            <option value=\"show\">Sadece göster (sensör vb.)</option>\n          </select>\n        </div>\n        <div><label>HA hizmeti</label><input type=\"text\" id=\"fSvc\" placeholder=\"light.toggle\" /></div>\n        <div><label>Öznitelik (isteğe bağlı)</label><input type=\"text\" id=\"fAttr\" placeholder=\"current_temperature\" /></div>\n        <div><label>Birim (isteğe bağlı)</label><input type=\"text\" id=\"fUnit\" maxlength=\"8\" placeholder=\"°C\" /></div>\n        <div class=\"full\">\n          <label style=\"display:flex;gap:8px;align-items:center;font-size:13px;color:#1e293b\">\n            <input type=\"checkbox\" id=\"fLong\" /> Yanlışlıkla basılmasın: yalnızca basılı tutunca çalışsın (kapı, garaj vb.)\n          </label>\n        </div>\n      </div>\n      <div class=\"status\" id=\"edStatus\"></div>\n      <div style=\"display:flex;gap:8px;margin-top:10px\">\n        <button class=\"btn\" id=\"edOk\" style=\"flex:1\">Tamam</button>\n        <button class=\"btn ghost\" id=\"edCancel\" style=\"flex:1\">Vazgeç</button>\n      </div>\n    </div>\n  </div>\n\n  <!-- ============================ ÖZEL GÜNLER ============================ -->\n  <div id=\"paneD\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Özel günler <span class=\"muted\" id=\"dayCount\"></span></h2>\n        <button class=\"btn small\" id=\"dayAddBtn\">+ Gün ekle</button>\n      </div>\n      <div class=\"hint\" style=\"margin:0 0 10px\">Çerçeve her gün sabah 08:00'de o günün kutlamasını tam ekran gösterir (ekran kapalıysa açar). \"Teşekkürler\" düğmesine basılana kadar ekranda kalır; kapatılan kutlama aynı gün tekrar çıkmaz.</div>\n      <div id=\"dayList\"></div>\n      <button class=\"btn full\" id=\"daySaveBtn\" disabled style=\"margin-top:12px\">Çerçeveye kaydet</button>\n      <div class=\"status\" id=\"dayStatus\"></div>\n    </div>\n\n    <div class=\"card hidden\" id=\"dayEditor\">\n      <h2 id=\"dayEdTitle\">Yeni gün</h2>\n      <div class=\"form\">\n        <div class=\"full\"><label>Tür</label><select id=\"dType\"></select></div>\n        <div id=\"dNameBox\"><label id=\"dNameLbl\">İsim (isteğe bağlı)</label><input type=\"text\" id=\"dName\" maxlength=\"24\" /></div>\n        <div id=\"dHeadBox\"><label>Başlık (isteğe bağlı)</label><input type=\"text\" id=\"dHead\" maxlength=\"40\" /></div>\n        <div class=\"full\" id=\"dDateBox\">\n          <label>Tarih</label>\n          <div style=\"display:flex;gap:8px\">\n            <select id=\"dDay\" style=\"flex:1\"></select>\n            <select id=\"dMon\" style=\"flex:2\"></select>\n            <input type=\"number\" id=\"dYear\" placeholder=\"Yıl (isteğe bağlı)\" min=\"1900\" max=\"2100\" style=\"flex:2\" />\n          </div>\n          <div class=\"hint\" id=\"dDateHint\">Yıl yazarsanız ekranda yaş / kaçıncı yıl dönümü olduğu da görünür.</div>\n        </div>\n        <div class=\"full\">\n          <label>Kutlama melodisi</label>\n          <div style=\"display:flex;gap:8px\"><select id=\"dSnd\" style=\"flex:1\"></select><button class=\"btn small ghost\" id=\"dSndPlay\">Çal</button></div>\n          <div class=\"hint\">Melodileri \"Melodiler\" sekmesinde oluşturabilirsiniz. Çerçevede \"Ses\" açıksa ve sessiz saatler (23:00-07:00) dışındaysa çalar.</div>\n        </div>\n        <div class=\"full\">\n          <label>Mesaj (boşsa hazır mesaj kullanılır) <span class=\"muted\" id=\"dMsgCnt\"></span></label>\n          <textarea id=\"dMsg\" rows=\"3\" maxlength=\"150\" style=\"width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;font-family:inherit\"></textarea>\n        </div>\n      </div>\n      <div class=\"hint\" style=\"margin-top:10px\">Önizleme (çerçevedeki görünümün yaklaşık hali; çerçevede simgeler hareketli süzülür):</div>\n      <div id=\"dPrev\" style=\"position:relative;overflow:hidden;border-radius:10px;aspect-ratio:800/480;margin-top:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px\">\n        <span id=\"dPrevFl\" style=\"position:absolute;inset:0;pointer-events:none\"></span>\n        <div id=\"dPrevHero\" style=\"display:flex;gap:18px;align-items:center;z-index:1;line-height:0\"></div>\n        <div id=\"dPrevHead\" style=\"font-weight:700;color:#fff;text-align:center;z-index:1\"></div>\n        <div id=\"dPrevSub\" style=\"text-align:center;z-index:1;font-size:13px\"></div>\n        <div id=\"dPrevMsg\" style=\"text-align:center;max-width:82%;z-index:1;font-size:13px\"></div>\n        <div id=\"dPrevBtn\" style=\"margin-top:4px;padding:8px 26px;border-radius:12px;font-weight:600;font-size:14px;z-index:1\">Teşekkürler</div>\n      </div>\n      <div class=\"edbtns\" style=\"margin-top:12px\">\n        <button class=\"btn\" id=\"dOk\">Tamam</button>\n        <button class=\"btn ghost\" id=\"dTest\">Çerçevede önizle</button>\n        <button class=\"btn ghost\" id=\"dCancel\">İptal</button>\n      </div>\n      <div class=\"status\" id=\"dEdStatus\"></div>\n    </div>\n  </div>\n\n  <!-- ============================ MEKTUP ============================ -->\n  <div id=\"paneK\" class=\"hidden\">\n    <div class=\"card\">\n      <h2>Mektup gönder</h2>\n      <div class=\"hint\" style=\"margin:0 0 10px\">Yazdığınız mektup çerçevede zarf bildirimi olarak çıkar; zarfa dokunulunca dikey bir kâğıt olarak açılır ve yukarı aşağı kaydırılır. Çerçevenin ekranı kapalıysa uyandırılır.</div>\n      <div class=\"form\">\n        <div class=\"full\"><label>Kimden</label><input type=\"text\" id=\"mkFrom\" maxlength=\"24\" placeholder=\"Adınız\" autocomplete=\"off\" /></div>\n        <div class=\"full\">\n          <label>Mektup <span class=\"muted\" id=\"mkCnt\"></span></label>\n          <textarea id=\"mkText\" rows=\"10\" placeholder=\"Sevgili ...\" style=\"width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;line-height:1.5;font-family:inherit\"></textarea>\n        </div>\n      </div>\n      <button class=\"btn full\" id=\"mkSend\" disabled style=\"margin-top:10px\">Mektubu gönder</button>\n      <div class=\"status\" id=\"mkStatus\"></div>\n      <div class=\"hint\">Emoji ve çerçeve yazı tipinde bulunmayan simgeler gönderirken çıkarılır. Çerçevede en çok 12 mektup saklanır; yenisi gelince en eskisi silinir.</div>\n    </div>\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Çerçevedeki mektuplar <span class=\"muted\" id=\"mkListCnt\"></span></h2>\n        <div style=\"display:flex;gap:6px\">\n          <button class=\"btn small danger\" id=\"mkClear\" disabled>Hepsini sil</button>\n          <button class=\"btn small ghost\" id=\"mkRefresh\">Yenile</button>\n        </div>\n      </div>\n      <div id=\"mkList\"></div>\n      <div class=\"status\" id=\"mkListStatus\"></div>\n    </div>\n  </div>\n\n  <!-- ============================ SİSTEM ============================ -->\n  <div id=\"paneS\" class=\"hidden\">\n    <div class=\"card\">\n      <h2>Sistem durumu <span class=\"muted\" style=\"font-weight:400\">· geçmiş grafiği için bir satıra dokunun</span></h2>\n      <div id=\"sysStats\"></div>\n      <div class=\"status\" id=\"sysNote\"></div>\n    </div>\n    <div class=\"card\">\n      <h2>Ayarlar</h2>\n      <div class=\"ctl\">\n        <div class=\"nm\">Slayt süresi</div>\n        <select id=\"sysPeriod\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Ekran parlaklığı</div>\n        <input type=\"range\" id=\"sysBright\" min=\"10\" max=\"100\" step=\"5\" value=\"100\" />\n        <div class=\"v\" id=\"sysBrightV\">%100</div>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Aktif ekran <span class=\"muted\" style=\"font-weight:400\">· şu an gösterilen</span></div>\n        <select id=\"sysScreen\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Açılış ekranı <span class=\"muted\" style=\"font-weight:400\">· açılışta ve boşta dönülen</span></div>\n        <select id=\"sysDefScreen\"></select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Çerçeve</div>\n        <button class=\"btn danger\" id=\"sysRestart\">Yeniden başlat</button>\n      </div>\n      <div class=\"status\" id=\"sysCtlStatus\"></div>\n    </div>\n    <div class=\"card\">\n      <h2>Uçak radarı haritası</h2>\n      <div class=\"muted\" style=\"margin-bottom:8px\">Çerçevedeki radar ekranının \"Harita\" görünümü için arka plan oluşturur ve çerçeveye yükler (bir kez yeterli). Merkez evinizin konumudur.</div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Merkez (enlem, boylam)</div>\n        <input type=\"number\" id=\"mapLat\" step=\"0.0001\" placeholder=\"enlem\" />\n        <input type=\"number\" id=\"mapLon\" step=\"0.0001\" placeholder=\"boylam\" />\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Yarıçap (km)</div>\n        <input type=\"number\" id=\"mapR\" min=\"5\" max=\"400\" step=\"1\" value=\"50\" />\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Harita stili</div>\n        <select id=\"mapStyle\">\n          <option value=\"dark\">Koyu gri (şehir adlı) - önerilen</option>\n          <option value=\"darknl\">Koyu gri (etiketsiz)</option>\n          <option value=\"street\">Renkli sokak haritası (Esri) - canlı</option>\n          <option value=\"topo\">Renkli arazi / topoğrafya (Esri) - canlı</option>\n          <option value=\"satlbl\">Uydu + yer adları (Esri) - canlı</option>\n          <option value=\"sat\">Uydu (Esri)</option>\n          <option value=\"osm\">Standart (OpenStreetMap)</option>\n        </select>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Karartma</div>\n        <input type=\"range\" id=\"mapDim\" min=\"0\" max=\"70\" step=\"5\" value=\"0\" />\n        <div class=\"v\" id=\"mapDimV\">%0</div>\n      </div>\n      <div class=\"ctl\">\n        <div class=\"nm\">Canlılık (renk doygunluğu)</div>\n        <input type=\"range\" id=\"mapVib\" min=\"0\" max=\"100\" step=\"5\" value=\"0\" />\n        <div class=\"v\" id=\"mapVibV\">%0</div>\n      </div>\n      <div style=\"text-align:center;margin:10px 0\"><canvas id=\"mapCv\" width=\"376\" height=\"376\" style=\"width:260px;height:260px;border-radius:50%;background:#0b1220\"></canvas></div>\n      <div style=\"display:flex;gap:8px\">\n        <button class=\"btn ghost\" id=\"mapPreview\" style=\"flex:1\">Önizle</button>\n        <button class=\"btn\" id=\"mapSend\" style=\"flex:1\">Çerçeveye yükle</button>\n      </div>\n      <div class=\"status\" id=\"mapStatus\"></div>\n      <div class=\"muted\" style=\"margin-top:6px;font-size:12px\">Yarıçap, Home Assistant otomasyonundaki değerle (50) aynı olmalı; farklı yarıçap için yeniden oluşturup yükleyin. Harita verileri: Esri, HERE, Garmin, © OpenStreetMap katkıcıları.</div>\n    </div>\n  </div>\n\n  <!-- ============================ MELODİLER ============================ -->\n  <div id=\"paneM\" class=\"hidden\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Melodilerim <span class=\"muted\" id=\"melCount\"></span></h2>\n        <button class=\"btn small\" id=\"melAddBtn\">+ Yeni melodi</button>\n      </div>\n      <div class=\"hint\" style=\"margin:0 0 10px\">Burada oluşturduğunuz melodiler çerçevenin SD kartına kaydedilir. Özel Günler'de bir kutlamaya atayabilir ya da buradan çerçevede çaldırabilirsiniz. Çerçevedeki buzzer küçük ve tek sesli: orta/tiz notalar (oktav 5-7) en iyi duyulur. Tarayıcıdaki dinleme yalnızca fikir verir, gerçek ses farklı olabilir.</div>\n      <div id=\"melList\"></div>\n      <button class=\"btn full\" id=\"melSaveBtn\" disabled style=\"margin-top:12px\">Çerçeveye kaydet</button>\n      <div class=\"status\" id=\"melStatus\"></div>\n    </div>\n\n    <div class=\"card hidden\" id=\"melEditor\">\n      <h2 id=\"melEdTitle\">Yeni melodi</h2>\n      <div class=\"form\">\n        <div class=\"full\"><label>Melodi adı</label><input type=\"text\" id=\"mName\" maxlength=\"20\" placeholder=\"Örn. Bizim şarkı\" /></div>\n        <div class=\"full\"><label>Tempo: <b id=\"mBpmV\">120</b> (dakikada vuruş)</label><input type=\"range\" id=\"mBpm\" min=\"30\" max=\"300\" step=\"5\" value=\"120\" style=\"width:100%\" /></div>\n      </div>\n      <div class=\"hint\" style=\"margin-top:12px\">Notalar. Dokunarak seçin; yeni nota seçili notanın arkasına eklenir (seçim yoksa sona). Nota seçiliyken süre ve oktav değişirse o notaya da uygulanır.</div>\n      <div class=\"chips\" id=\"mChips\"></div>\n      <div class=\"hint\" id=\"mInfo\" style=\"margin:0 0 8px\"></div>\n\n      <div class=\"muted\" style=\"margin:6px 0 4px\">Süre</div>\n      <div class=\"seg\" id=\"mDurs\"></div>\n      <div class=\"muted\" style=\"margin:10px 0 4px\">Oktav (4 çok kısık, 5-7 önerilir)</div>\n      <div class=\"seg\" id=\"mOcts\"></div>\n      <div class=\"edbtns\">\n        <button class=\"btn small ghost\" id=\"mDot\">Noktalı (1,5 kat)</button>\n        <button class=\"btn small ghost\" id=\"mRest\">+ Es (sessizlik)</button>\n        <button class=\"btn small ghost\" id=\"mDel\">⌫ Sil</button>\n        <button class=\"btn small ghost\" id=\"mClear\">Temizle</button>\n      </div>\n\n      <div class=\"piano\" id=\"mPiano\"></div>\n\n      <div class=\"edbtns\">\n        <button class=\"btn\" id=\"mOk\">Tamam</button>\n        <button class=\"btn ghost\" id=\"mListen\">▶ Tarayıcıda dinle</button>\n        <button class=\"btn ghost\" id=\"mPlayFrame\">🔊 Çerçevede çal</button>\n        <button class=\"btn ghost\" id=\"mCancel\">İptal</button>\n      </div>\n      <div class=\"status\" id=\"mStatus\"></div>\n\n      <details style=\"margin-top:10px\">\n        <summary class=\"muted\" style=\"cursor:pointer\">RTTTL metni (isteğe bağlı: kopyalama / içe aktarma)</summary>\n        <textarea class=\"mono\" id=\"mText\" rows=\"4\" style=\"margin-top:6px\"></textarea>\n        <button class=\"btn small ghost\" id=\"mImport\" style=\"margin-top:6px\">Metinden yükle</button>\n      </details>\n    </div>\n  </div>\n\n  <!-- ============================ TAVLA ============================ -->\n  <!-- ============================ OYUNLAR ============================ -->\n  <div id=\"paneG\" class=\"hidden\">\n    <div class=\"card\">\n      <h2>Oyunlar</h2>\n      <div class=\"hint\" style=\"margin:0 0 12px\">Çerçeveyle karşılıklı oynayacağın bir oyun seç.</div>\n      <div class=\"gm-list\">\n      <button class=\"gm\" id=\"gmTv\"><span class=\"gm-ic\" style=\"background:#0b1220;color:#fbbf24\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M19.78,3H11.22C10.55,3 10,3.55 10,4.22V8H16V14H19.78C20.45,14 21,13.45 21,12.78V4.22C21,3.55 20.45,3 19.78,3M12.44,6.67C11.76,6.67 11.21,6.12 11.21,5.44C11.21,4.76 11.76,4.21 12.44,4.21A1.23,1.23 0 0,1 13.67,5.44C13.67,6.12 13.12,6.67 12.44,6.67M18.56,12.78C17.88,12.79 17.33,12.24 17.32,11.56C17.31,10.88 17.86,10.33 18.54,10.32C19.22,10.31 19.77,10.86 19.78,11.56C19.77,12.23 19.23,12.77 18.56,12.78M18.56,6.67C17.88,6.68 17.33,6.13 17.32,5.45C17.31,4.77 17.86,4.22 18.54,4.21C19.22,4.2 19.77,4.75 19.78,5.44C19.78,6.12 19.24,6.66 18.56,6.67M4.22,10H12.78A1.22,1.22 0 0,1 14,11.22V19.78C14,20.45 13.45,21 12.78,21H4.22C3.55,21 3,20.45 3,19.78V11.22C3,10.55 3.55,10 4.22,10M8.5,14.28C7.83,14.28 7.28,14.83 7.28,15.5C7.28,16.17 7.83,16.72 8.5,16.72C9.17,16.72 9.72,16.17 9.72,15.5A1.22,1.22 0 0,0 8.5,14.28M5.44,11.22C4.77,11.22 4.22,11.77 4.22,12.44A1.22,1.22 0 0,0 5.44,13.66C6.11,13.66 6.66,13.11 6.66,12.44V12.44C6.66,11.77 6.11,11.22 5.44,11.22M11.55,17.33C10.88,17.33 10.33,17.88 10.33,18.55C10.33,19.22 10.88,19.77 11.55,19.77A1.22,1.22 0 0,0 12.77,18.55H12.77C12.77,17.88 12.23,17.34 11.56,17.33H11.55Z\"/></svg></span><span class=\"gm-tx\"><b>Tavla</b><i>İki kişilik, çerçeveyle karşılıklı</i></span><span class=\"gm-ch\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z\"/></svg></span></button>\n      <button class=\"gm\" id=\"gmAm\"><span class=\"gm-ic\" style=\"background:#0a1f36;color:#7dd3fc\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M2,11L4.05,11.1C4.3,8.83 5.5,6.85 7.25,5.56L6.13,3.84C5.86,3.36 6,2.75 6.5,2.47C7,2.2 7.59,2.36 7.87,2.84L8.8,4.66C9.78,4.24 10.86,4 12,4C13.14,4 14.22,4.24 15.2,4.66L16.13,2.84C16.41,2.36 17,2.2 17.5,2.47C18,2.75 18.14,3.36 17.87,3.84L16.75,5.56C18.5,6.85 19.7,8.83 19.95,11.1L22,11A1,1 0 0,1 23,12A1,1 0 0,1 22,13L19.95,12.9C19.7,15.17 18.5,17.15 16.75,18.44L17.87,20.16C18.14,20.64 18,21.25 17.5,21.53C17,21.8 16.41,21.64 16.13,21.16L15.2,19.34C14.22,19.76 13.14,20 12,20C10.86,20 9.78,19.76 8.8,19.34L7.87,21.16C7.59,21.64 7,21.8 6.5,21.53C6,21.25 5.86,20.64 6.13,20.16L7.25,18.44C5.5,17.15 4.3,15.17 4.05,12.9L2,13A1,1 0 0,1 1,12A1,1 0 0,1 2,11M9.07,11.35C9.2,10.74 9.53,10.2 10,9.79L8.34,7.25C7.11,8.19 6.27,9.6 6.05,11.2L9.07,11.35M12,9C12.32,9 12.62,9.05 12.9,9.14L14.28,6.45C13.58,6.16 12.81,6 12,6C11.19,6 10.42,6.16 9.72,6.45L11.1,9.14C11.38,9.05 11.68,9 12,9M14.93,11.35L17.95,11.2C17.73,9.6 16.89,8.19 15.66,7.25L14,9.79C14.47,10.2 14.8,10.74 14.93,11.35M14.93,12.65C14.8,13.26 14.47,13.8 14,14.21L15.66,16.75C16.89,15.81 17.73,14.4 17.95,12.8L14.93,12.65M12,15C11.68,15 11.38,14.95 11.09,14.86L9.72,17.55C10.42,17.84 11.19,18 12,18C12.81,18 13.58,17.84 14.28,17.55L12.91,14.86C12.62,14.95 12.32,15 12,15M9.07,12.65L6.05,12.8C6.27,14.4 7.11,15.81 8.34,16.75L10,14.21C9.53,13.8 9.2,13.26 9.07,12.65Z\"/></svg></span><span class=\"gm-tx\"><b>Amiral Battı</b><i>İki kişilik, çerçeveyle karşılıklı</i></span><span class=\"gm-ch\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z\"/></svg></span></button>\n      <button class=\"gm\" id=\"gmDm\"><span class=\"gm-ic\" style=\"background:#14281e;color:#86efac\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"5.5\" y=\"2.5\" width=\"13\" height=\"19\" rx=\"2.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M5.5 12h13\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"9.5\" cy=\"7\" r=\"1.4\" fill=\"currentColor\"/><circle cx=\"14.5\" cy=\"7\" r=\"1.4\" fill=\"currentColor\"/><circle cx=\"9.5\" cy=\"17\" r=\"1.4\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"17\" r=\"1.4\" fill=\"currentColor\"/><circle cx=\"14.5\" cy=\"17\" r=\"1.4\" fill=\"currentColor\"/></svg></span><span class=\"gm-tx\"><b>Domino</b><i>İki kişilik ya da 2-4 kişilik masa</i></span><span class=\"gm-ch\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z\"/></svg></span></button>\n      </div>\n    </div>\n  </div>\n\n  <div id=\"paneT\" class=\"hidden\">\n    <div class=\"gbar\"><button class=\"btn small ghost\" id=\"gbT\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z\"/></svg> Oyunlar</button><b>Tavla</b></div>\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Tavla <span class=\"muted\" id=\"tvTurn\"></span></h2>\n        <button class=\"btn small ghost\" id=\"tvNew\">Yeni oyun</button>\n      </div>\n      <div class=\"hint\" id=\"tvMsg\" style=\"margin:0 0 8px\"></div>\n      <div id=\"tvBoard\"></div>\n      <div class=\"tvrow\">\n        <div id=\"tvDice\" style=\"display:flex;gap:8px\"></div>\n        <button class=\"btn\" id=\"tvRoll\" disabled>Zar At</button>\n      </div>\n      <div class=\"hint\" id=\"tvHint\" style=\"margin-top:10px\"></div>\n      <div class=\"status\" id=\"tvStatus\"></div>\n      <div class=\"hint\" style=\"margin-top:6px\">Sen siyahsın ve tahta senin gözünden görünür (evin sağ altta). Çerçevedeki oyuncu beyazdır. Normal tavla kuralları: kırılan taş önce girer, tüm taşlar eve gelince toplanır, mümkünse iki zar da oynanır. Hamle geri alınmaz.</div>\n    </div>\n  </div>\n\n  <!-- ============================ AMİRAL BATTI ============================ -->\n  <div id=\"paneA\" class=\"hidden\">\n    <div class=\"gbar\"><button class=\"btn small ghost\" id=\"gbA\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z\"/></svg> Oyunlar</button><b>Amiral Battı</b></div>\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Amiral Battı <span class=\"muted\" id=\"amTurn\"></span></h2>\n        <button class=\"btn small ghost\" id=\"amNew\">Yeni oyun</button>\n      </div>\n      <div class=\"hint\" id=\"amMsg\" style=\"margin:0 0 8px\"></div>\n      <div class=\"amgrid\">\n        <div>\n          <div class=\"muted\" style=\"margin-bottom:4px\">Rakip denizi <span id=\"amOppN\"></span></div>\n          <div id=\"amOpp\"></div>\n          <div class=\"tvrow\">\n            <button class=\"btn\" id=\"amFire\" disabled>Ateş</button>\n            <button class=\"btn ghost\" id=\"amShuf\" disabled>Filomu karıştır</button>\n          </div>\n        </div>\n        <div>\n          <div class=\"muted\" style=\"margin-bottom:4px\">Filom</div>\n          <div id=\"amOwn\"></div>\n          <div class=\"muted\" style=\"margin:10px 0 2px\">Rakip filosu</div>\n          <div id=\"amFleet\"></div>\n          <div class=\"muted\" style=\"margin:8px 0 2px\">Benim filom</div>\n          <div id=\"amFleetMe\"></div>\n        </div>\n      </div>\n      <div class=\"hint\" id=\"amHint\" style=\"margin-top:10px\"></div>\n      <div class=\"status\" id=\"amStatus\"></div>\n      <div class=\"hint\" style=\"margin-top:6px\">Sen kart tarafındaki oyuncusun, çerçevedeki oyuncu karşı taraf. Her sırada tek atış (isabet de sırayı geçirir). Rakibin gemilerini yalnızca vurdukça görürsün. İlk atıştan önce filonu istediğin kadar karıştırabilirsin. Oyun durumu çerçevenin belleğindedir; çerçeve yeniden başlarsa oyun silinir.</div>\n    </div>\n  </div>\n\n  <!-- ============================ DOMİNO ============================ -->\n  <div id=\"paneO\" class=\"hidden\">\n    <div class=\"gbar\"><button class=\"btn small ghost\" id=\"gbO\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z\"/></svg> Oyunlar</button><b>Domino</b></div>\n    <div class=\"card\" style=\"padding:8px\"><div class=\"edbtns\" style=\"margin:0\"><button class=\"btn small\" id=\"dmModeC\">İki kişilik (klasik)</button><button class=\"btn small ghost\" id=\"dmModeT\">Masa (2-4 kişi)</button></div></div>\n    <div id=\"dmClassic\">\n    <div class=\"card\">\n      <div class=\"bar\">\n        <h2 style=\"margin:0\">Domino <span class=\"muted\" id=\"dmTurn\"></span></h2>\n        <div>\n          <button class=\"btn small ghost\" id=\"dmNew\">Yeni el</button>\n          <button class=\"btn small ghost\" id=\"dmReset\">Puanı sıfırla</button>\n        </div>\n      </div>\n      <div class=\"hint\" id=\"dmMsg\" style=\"margin:0 0 4px\"></div>\n      <div class=\"dmbar\"><span class=\"dmscore\" id=\"dmScore\"></span><span class=\"muted\" id=\"dmInfo\"></span></div>\n      <div class=\"muted\" style=\"margin-bottom:4px\">Zincir <span id=\"dmEnds\"></span></div>\n      <div id=\"dmChain\"></div>\n      <div class=\"muted\" style=\"margin:12px 0 4px\">Elim</div>\n      <div id=\"dmHand\"></div>\n      <div class=\"tvrow\">\n        <button class=\"btn\" id=\"dmLeft\" disabled>Sola oyna</button>\n        <button class=\"btn\" id=\"dmRight\" disabled>Sağa oyna</button>\n        <button class=\"btn ghost\" id=\"dmDraw\" disabled>Pazardan çek</button>\n      </div>\n      <div id=\"dmOppBox\" class=\"hidden\"><div class=\"muted\" style=\"margin:12px 0 4px\">Rakibin elinde kalanlar</div><div id=\"dmOpp\"></div></div>\n      <div class=\"hint\" id=\"dmHint\" style=\"margin-top:10px\"></div>\n      <div class=\"status\" id=\"dmStatus\"></div>\n      <div class=\"hint\" style=\"margin-top:6px\">Klasik iki kişilik domino: 28 taş, herkese 7, kalanı pazar. En büyük çifti olan başlar. Zincirin sol ya da sağ ucuna uyan taşı oyna; oynayacak taşın yoksa pazardan çek, pazar bittiyse pas otomatik geçer. İlk eli bitiren rakibin elindeki noktaları puan alır; iki taraf da oynayamazsa oyun tıkanır ve az noktalı kazanır (puan = fark). Puanlar \"Puanı sıfırla\"ya kadar toplanır. Oyun durumu çerçevenin belleğindedir; çerçeve yeniden başlarsa silinir.</div>\n    </div>\n    </div>\n    <div id=\"dmtBox\" class=\"hidden\"></div>\n    <div id=\"dmtInv\" class=\"card hidden\" style=\"padding:12px\"><div class=\"muted\" style=\"margin-bottom:6px\">Davet bağlantısı (HA olmayan oyuncular için)</div><div class=\"hint\" id=\"dmtInvLocal\" style=\"margin:0 0 8px\"></div><input type=\"text\" id=\"dmtInvUrl\" placeholder=\"Ev dışı adres (tünel): https://domino.alanadiniz.com/domino\" style=\"width:100%\" /><div class=\"edbtns\"><button class=\"btn small ghost\" id=\"dmtInvCopyL\">Ev içi bağlantıyı kopyala</button><button class=\"btn small\" id=\"dmtInvCopyR\">Ev dışı bağlantıyı kopyala</button></div><div class=\"status\" id=\"dmtInvSt\"></div><div class=\"muted\" style=\"margin:14px 0 6px\">Ev ağı olmadan: çerçevenin kendi hotspot ağı</div><div class=\"hint\" style=\"margin:0 0 8px\">Çerçeve ev ağından ayrılır ve kendi ağını açar (Wi-Fi şifresini değiştirmek gerekmez). Bu sırada çerçeve Home Assistant ile de konuşamaz. Çıkmak için çerçevede Domino > Masa lobisindeki sağ alt düğmeye (Hotspot çıkışı) basın ya da fişi çekip takın.</div><div class=\"edbtns\"><button class=\"btn small\" id=\"dmtHot\">Çerçeveyi hotspot moduna al</button></div><div class=\"status\" id=\"dmtHotSt\"></div></div>\n  </div>\n\n  <div class=\"card\" style=\"padding:12px\">\n    <div class=\"muted\" style=\"margin-bottom:6px\">Çerçeve bağlantısı</div>\n    <div style=\"display:flex;gap:8px\">\n      <input type=\"text\" id=\"frameUrl\" />\n      <select id=\"modeSel\" style=\"max-width:190px\">\n        <option value=\"auto\">Otomatik</option>\n        <option value=\"direct\">Doğrudan (ev ağı)</option>\n        <option value=\"ha\">HA üzerinden (uzaktan)</option>\n      </select>\n      <button class=\"btn small ghost\" id=\"saveUrl\">Kaydet</button>\n    </div>\n    <div class=\"hint\" id=\"connHint\"></div>\n  </div>\n</div>";
 const SYS = [{"k": "cpu", "d": "sensor", "s": "CPU Kullanımı"}, {"k": "ram", "d": "sensor", "s": "RAM Kullanımı"}, {"k": "psram", "d": "sensor", "s": "PSRAM Kullanımı"}, {"k": "sdfree", "d": "sensor", "s": "SD Boş"}, {"k": "sdtot", "d": "sensor", "s": "SD Toplam"}, {"k": "period", "d": "number", "s": "Slayt Süresi"}, {"k": "bright", "d": "number", "s": "Ekran Parlaklığı"}, {"k": "restart", "d": "button", "s": "Yeniden Başlat"}, {"k": "screen", "d": "select", "s": "Aktif Ekran"}, {"k": "defscr", "d": "select", "s": "Açılış Ekranı"}, {"k": "delcur", "d": "button", "s": "Aktif Fotoğrafı Sil"}, {"k": "batt", "d": "sensor", "s": "Pil"}, {"k": "battv", "d": "sensor", "s": "Pil Gerilimi"}, {"k": "temp", "d": "sensor", "s": "ESP32 Sıcaklığı"}, {"k": "wifi", "d": "sensor", "s": "Wi-Fi Sinyali"}];
 
 function pfInit(host, root, api) {
@@ -116,6 +116,11 @@ function pfInit(host, root, api) {
     if (u === "/api/tavla_act") return haShell((PFX + "api_tavla_act"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
     if (u === "/api/amiral") return haShell((PFX + "api_amiral_get"), {}, ms).then(mkResp);
     if (u === "/api/amiral_act") return haShell((PFX + "api_amiral_act"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
+    if (u === "/api/dmt") return haShell((PFX + "api_dmt"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
+    if (u === "/api/hotspot") return haShell((PFX + "api_hotspot"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
+    if (u === "/api/letter") return haShell((PFX + "api_letter"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
+    if (u === "/api/domino") return haShell((PFX + "api_domino_get"), {}, ms).then(mkResp);
+    if (u === "/api/domino_act") return haShell((PFX + "api_domino_act"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
     if (u === "/api/delete") return haShell((PFX + "api_delete"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
     if (u === "/api/order") return haShell((PFX + "api_order_set"), { b64: b64(String(opts.body || "")) }, ms).then(mkResp);
     return Promise.reject(new Error("HA modunda desteklenmiyor: " + u));
@@ -170,15 +175,20 @@ function pfInit(host, root, api) {
     $("paneM").classList.toggle("hidden", which !== "m");
     $("paneT").classList.toggle("hidden", which !== "t");
     $("paneA").classList.toggle("hidden", which !== "a");
+    $("paneO").classList.toggle("hidden", which !== "o");
+    $("paneG").classList.toggle("hidden", which !== "g");
+    $("paneK").classList.toggle("hidden", which !== "k");
     $("tabPhotos").classList.toggle("active", which === "p");
     $("tabCtrl").classList.toggle("active", which === "c");
     $("tabDays").classList.toggle("active", which === "d");
     $("tabSys").classList.toggle("active", which === "s");
     $("tabMel").classList.toggle("active", which === "m");
-    $("tabTv").classList.toggle("active", which === "t");
-    $("tabAm").classList.toggle("active", which === "a");
+    $("tabGames").classList.toggle("active", which === "g" || which === "t" || which === "a" || which === "o");
+    $("tabMk").classList.toggle("active", which === "k");
     if (which === "t") tvStart(); else tvStop();
     if (which === "a") amStart(); else amStop();
+    if (which === "o") dmStart(); else dmStop();
+    if (which === "k") mkShow();
     if (which === "c") loadConfig();
     if (which === "d") { renderDays(); if (!dLoaded) loadDays(); }
     if (which === "s") sysShow();
@@ -189,8 +199,96 @@ function pfInit(host, root, api) {
   $("tabDays").addEventListener("click", function () { showTab("d"); });
   $("tabSys").addEventListener("click", function () { showTab("s"); });
   $("tabMel").addEventListener("click", function () { showTab("m"); });
-  $("tabTv").addEventListener("click", function () { showTab("t"); });
-  $("tabAm").addEventListener("click", function () { showTab("a"); });
+  $("tabGames").addEventListener("click", function () { showTab("g"); });
+  $("gmTv").addEventListener("click", function () { showTab("t"); });
+  $("gmAm").addEventListener("click", function () { showTab("a"); });
+  $("gmDm").addEventListener("click", function () { showTab("o"); });
+  $("gbT").addEventListener("click", function () { showTab("g"); });
+  $("gbA").addEventListener("click", function () { showTab("g"); });
+  $("gbO").addEventListener("click", function () { showTab("g"); });
+  $("tabMk").addEventListener("click", function () { showTab("k"); });
+  // =====================================================================
+  //  MEKTUP: karttan çerçeveye uzun yazı (çerçevede zarf bildirimi)
+  // =====================================================================
+  var MK_MAX = 4000, mkBusy = false, mkConf = 0, mkConfTm = null;
+  function mkBytes(s) { try { return unescape(encodeURIComponent(s)).length; } catch (e) { return s.length; } }
+  function mkApi(obj, ms) {
+    return frameFetch("/api/letter", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(obj) }, ms || 15000).then(function (r) {
+      return r.json().then(function (j) { return { ok: r.ok, j: j || {} }; });
+    }).then(function (x) {
+      if (!x.ok || x.j.error) throw new Error(x.j.error || "çerçeve reddetti");
+      return x.j;
+    });
+  }
+  function mkCount() {
+    var t = $("mkText").value, n = mkBytes(t), over = n > MK_MAX;
+    $("mkCnt").textContent = "· " + t.length + " karakter" + (over ? " · çok uzun, kısaltın" : "");
+    $("mkSend").disabled = mkBusy || !t.trim() || over;
+  }
+  function mkDate(d, h) {
+    if (!d || d < 19000101) return "";
+    var s = String(d), t = s.slice(6, 8) + "." + s.slice(4, 6) + "." + s.slice(0, 4);
+    if (h >= 0) { var hh = ("0" + Math.floor(h / 100)).slice(-2), mm = ("0" + (h % 100)).slice(-2); t += " " + hh + ":" + mm; }
+    return t;
+  }
+  function mkRender(list) {
+    var box = $("mkList"); box.innerHTML = "";
+    $("mkListCnt").textContent = list.length ? "(" + list.length + ")" : "";
+    $("mkClear").disabled = !list.length;
+    if (!list.length) { var e = document.createElement("div"); e.className = "muted"; e.style.padding = "8px 0"; e.textContent = "Çerçevede mektup yok."; box.appendChild(e); return; }
+    list.forEach(function (x) {
+      var row = document.createElement("div"); row.className = "row";
+      var info = document.createElement("div"); info.className = "info";
+      var t = document.createElement("div"); t.className = "t"; t.textContent = (x.r ? "" : "● ") + (x.f || "Mektup");
+      if (!x.r) t.style.color = "#be123c";
+      var s = document.createElement("div"); s.className = "s"; s.textContent = [mkDate(x.d, x.h), x.p].filter(Boolean).join(" · ");
+      info.appendChild(t); info.appendChild(s);
+      var acts = document.createElement("div"); acts.className = "acts";
+      var del = document.createElement("button"); del.className = "btn small danger"; del.textContent = "Sil";
+      del.addEventListener("click", function () {
+        del.disabled = true;
+        mkApi({ a: "del", i: x.i }).then(function () { setTimeout(mkLoad, 700); }, function (er) { setStatus($("mkListStatus"), "Silinemedi: " + er.message, "err"); del.disabled = false; });
+      });
+      acts.appendChild(del); row.appendChild(info); row.appendChild(acts); box.appendChild(row);
+    });
+  }
+  function mkLoad() {
+    setStatus($("mkListStatus"), "Yükleniyor...");
+    mkApi({ a: "list" }, 12000).then(function (j) { mkRender(j.l || []); setStatus($("mkListStatus"), ""); },
+      function (e) { setStatus($("mkListStatus"), "Liste alınamadı: " + e.message, "err"); });
+  }
+  function mkSend() {
+    var from = $("mkFrom").value.trim(), text = $("mkText").value.replace(/\r/g, "").trim();
+    if (!text || mkBusy) return;
+    try { localStorage.setItem("pf_mk_from", from); } catch (e) { }
+    mkBusy = true; mkCount(); setStatus($("mkStatus"), "Gönderiliyor...");
+    mkApi({ a: "send", f: from, m: text }, 20000).then(function () {
+      $("mkText").value = ""; setStatus($("mkStatus"), "Mektup çerçeveye gönderildi", "ok"); setTimeout(mkLoad, 1200);
+    }, function (e) { setStatus($("mkStatus"), "Gönderilemedi: " + e.message, "err"); }).then(function () { mkBusy = false; mkCount(); });
+  }
+  function mkShow() {
+    var f = $("mkFrom");
+    if (!f.value) {
+      var v = "";
+      try { v = localStorage.getItem("pf_mk_from") || ""; } catch (e) { }
+      if (!v) { var h = getHass(); if (h && h.user && h.user.name) v = String(h.user.name).split(" ")[0]; }
+      f.value = v.slice(0, 24);
+    }
+    mkCount(); mkLoad();
+  }
+  $("mkText").addEventListener("input", mkCount);
+  $("mkSend").addEventListener("click", mkSend);
+  $("mkRefresh").addEventListener("click", mkLoad);
+  $("mkClear").addEventListener("click", function () {
+    var b = $("mkClear");
+    if (!mkConf) {
+      mkConf = 1; b.textContent = "Emin misin?";
+      mkConfTm = setTimeout(function () { mkConf = 0; b.textContent = "Hepsini sil"; }, 3000);
+      return;
+    }
+    clearTimeout(mkConfTm); mkConf = 0; b.textContent = "Hepsini sil";
+    mkApi({ a: "clear" }).then(function () { setTimeout(mkLoad, 700); }, function (e) { setStatus($("mkListStatus"), "Silinemedi: " + e.message, "err"); });
+  });
 
   // =====================================================================
   //  FOTOĞRAFLAR
@@ -1939,6 +2037,467 @@ function pfInit(host, root, api) {
     amNewAsk = 0; amAct({ a: "new" });
   });
 
+
+  // =====================================================================
+  //  DOMİNO: karttaki oyuncu 1, çerçevedeki oyuncu 0. Durum ve kurallar çerçevededir; kart yalnızca kendi
+  //  görünümünü (rakibin eli yalnızca el bitince açılır) gösterir ve eylem gönderir (oyna, çek, yeni el, sıfırla).
+  //  Taş kodu a*10+b (a <= b); zincirdeki taşlar yönlüdür (sol değer, sağ değer).
+  // =====================================================================
+  var DM_PIP = [[], [[1, 1]], [[0, 0], [2, 2]], [[0, 0], [1, 1], [2, 2]], [[0, 0], [2, 0], [0, 2], [2, 2]],
+    [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]]];
+  // ---- Domino masa istemcisi (cerceve /domino sayfasıyla aynı kod) ----
+var DMT = (function () {
+var CSS = ".dmt{background:#0b1220;color:#e5e7eb;border-radius:14px;padding:12px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px;line-height:1.35}" +
+".dmt h3{margin:0 0 8px;font-size:17px;color:#fff}.dmt .mut{color:#94a3b8;font-size:13px}.dmt .msg{min-height:20px;margin:6px 0;color:#cbd5e1}" +
+".dmt .err{color:#fca5a5}.dmt button{font:inherit;border:0;border-radius:10px;padding:10px 14px;margin:4px 6px 4px 0;background:#1d4ed8;color:#fff;cursor:pointer}" +
+".dmt button.g{background:#334155}.dmt button.o{background:#b45309}.dmt button:disabled{opacity:.4;cursor:default}" +
+".dmt input{font:inherit;padding:9px;border-radius:8px;border:1px solid #475569;background:#111827;color:#fff;width:60%;max-width:260px}" +
+".dmt .seats{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.dmt .seat{flex:1 1 40%;min-width:120px;padding:8px 10px;border-radius:10px;background:#16233b;border:2px solid transparent}" +
+".dmt .seat.me{border-color:#60a5fa}.dmt .seat.turn{border-color:#facc15;background:#2a2a14}.dmt .seat.win{border-color:#4ade80}.dmt .seat b{display:block;color:#fff}" +
+".dmt .hand{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;min-height:96px}.dmt .hand svg{touch-action:manipulation}.dmt .opp{margin:4px 0;font-size:13px}.dmt .opp svg{vertical-align:middle;margin:0 2px}";
+var PIP = [[], [[1, 1]], [[0, 0], [2, 2]], [[0, 0], [1, 1], [2, 2]], [[0, 0], [2, 0], [0, 2], [2, 2]], [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]]];
+function half(x, y, w, h, v) {
+var s = "", r = Math.min(w, h) * 0.09, p = PIP[v] || [];
+for (var i = 0; i < p.length; i++) s += "<circle cx='" + (x + w * (0.2 + 0.3 * p[i][0])).toFixed(1) + "' cy='" + (y + h * (0.2 + 0.3 * p[i][1])).toFixed(1) + "' r='" + r.toFixed(1) + "' fill='#111827'/>";
+return s;
+}
+function tile(x, y, w, h, a, b, horiz, fill, stroke, sw, code) {
+var s = "<g" + (code !== undefined ? " data-t='" + code + "'" : "") + "><rect x='" + x + "' y='" + y + "' width='" + w + "' height='" + h + "' rx='" + (Math.min(w, h) / 6).toFixed(1) + "' fill='" + fill + "' stroke='" + stroke + "' stroke-width='" + sw + "'/>";
+if (horiz) {
+s += "<line x1='" + (x + w / 2) + "' y1='" + (y + h * 0.12) + "' x2='" + (x + w / 2) + "' y2='" + (y + h * 0.88) + "' stroke='#94a3b8' stroke-width='1.5'/>" + half(x, y, w / 2, h, a) + half(x + w / 2, y, w / 2, h, b);
+} else {
+s += "<line x1='" + (x + w * 0.12) + "' y1='" + (y + h / 2) + "' x2='" + (x + w * 0.88) + "' y2='" + (y + h / 2) + "' stroke='#94a3b8' stroke-width='1.5'/>" + half(x, y, w, h / 2, a) + half(x, y + h / 2, w, h / 2, b);
+}
+return s + "</g>";
+}
+function A(c) { return Math.floor(c / 10); }
+function B(c) { return c % 10; }
+function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function chainSvg(ch, last, narrow) {
+var CW = 76, CH = 38, GP = 4, HC = narrow ? 6 : 8, n = ch.length, PY = CH + 22, CWD = CH, BUL = (CW - CH) / 2;
+var W = 46 + HC * (CW + GP) + CH + 4, LL = 4, LR = W - 4;
+var items = [], dbs = [], x = LL, blk = 0, rw = true, i;
+for (i = 0; i < n; i++) {
+var c = ch[i], ca = A(c), cb = B(c), dbl = ca === cb, k, w, h;
+if (dbl && blk > 0) {   // komşu satırdaki dik çiftle çakışacaksa yatay çiz
+var t0 = rw ? x : x - CWD;
+for (k = 0; k < dbs.length; k++) if (dbs[k][0] === blk - 1 && t0 < dbs[k][1] + CWD + GP && dbs[k][1] < t0 + CWD + GP) dbl = false;
+}
+w = dbl ? CWD : CW; h = dbl ? CW : CH;
+var fits = rw ? (x + w + GP + CWD <= LR) : (x - w - GP - CWD >= LL);
+var isLast = last && last[2] === 1 && last[0] === Math.min(ca, cb) * 10 + Math.max(ca, cb);
+var it = { st: isLast ? "#facc15" : "#94a3b8", sw: isLast ? 3 : 1 };
+if (fits) {
+var tx = rw ? x : x - w;
+if (dbl) dbs.push([blk, tx]);
+it.x = tx; it.y = blk * PY - (dbl ? BUL : 0); it.w = w; it.h = h; it.horiz = !dbl;
+it.a = dbl ? ca : (rw ? ca : cb); it.b = dbl ? cb : (rw ? cb : ca);
+x = rw ? tx + w + GP : tx - GP;
+} else {
+var cx = rw ? x : x - CWD;
+it.x = cx; it.y = blk * PY; it.w = CWD; it.h = PY + CH; it.horiz = false; it.a = ca; it.b = cb;
+rw = !rw; blk++;
+x = rw ? cx + CWD + GP : cx - GP;
+}
+items.push(it);
+}
+var top = 0, bot = CH;
+for (i = 0; i < items.length; i++) { top = Math.min(top, items[i].y); bot = Math.max(bot, items[i].y + items[i].h); }
+var H = bot - top + 8;
+var s = "<svg viewBox='0 0 " + W + " " + H + "' style='width:100%;display:block;margin:6px 0'><rect width='" + W + "' height='" + H + "' rx='12' fill='#0f2a1f'/>";
+for (i = 0; i < items.length; i++) {
+var t = items[i];
+s += tile(t.x, t.y - top + 4, t.w, t.h, t.a, t.b, t.horiz, "#f5f0e1", t.st, t.sw);
+}
+return s + "</svg>";
+}
+function create(root, opt) {
+var tok = "", name = "", S = null, sel = null, timer = null, busy = false, running = false, errTxt = "", lastKey = "";
+var store = {
+get: function (k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+};
+tok = store.get(opt.key); name = store.get(opt.key + "_n");
+var st = document.createElement("style"); st.textContent = CSS; root.appendChild(st);
+var box = document.createElement("div"); box.className = "dmt"; root.appendChild(box);
+function post(o) {
+o.tok = tok;
+return opt.call(o).then(function (j) { return j; });
+}
+function apply(j) {
+if (j && j.error) { errTxt = j.error; if (j.error === "koltuk yok") { tok = ""; store.set(opt.key, ""); } return; }
+errTxt = "";
+if (j && j.tok) { tok = j.tok; store.set(opt.key, tok); }
+S = j;
+}
+function poll() {
+if (!running || busy) return;
+if (typeof document !== "undefined" && document.hidden) return;
+busy = true;
+post({ a: "state" }).then(apply, function () { errTxt = "Çerçeveye ulaşılamıyor"; }).then(function () { busy = false; draw(); });
+}
+function act(o) {
+if (busy) { setTimeout(function () { act(o); }, 200); return; }
+busy = true;
+post(o).then(apply, function () { errTxt = "Çerçeveye ulaşılamıyor"; }).then(function () { busy = false; sel = null; draw(); });
+}
+function seatsHtml(S) {
+var h = "<div class='seats'>";
+for (var i = 0; i < S.nm.length; i++) {
+var cls = "seat" + (i === S.me ? " me" : "") + (S.ph === 1 && S.turn === i ? " turn" : "") + (S.ph === 2 && (S.win === i) ? " win" : "");
+h += "<div class='" + cls + "'><b>" + esc(S.nm[i]) + (i === S.me ? " (sen)" : "") + "</b>";
+if (S.st === 1) h += "<span class='mut'>" + S.nh[i] + " taş · puan " + S.sc[i] + "</span>";
+else h += "<span class='mut'>hazır</span>";
+h += "</div>";
+}
+return h + "</div>";
+}
+function render(h) {
+var i = box.querySelector("#dmtName"), v = null, f = false, a = 0, z = 0;
+if (i) { v = i.value; f = (box.getRootNode().activeElement === i); try { a = i.selectionStart; z = i.selectionEnd; } catch (x) { } }
+box.innerHTML = h; bind();
+var n = box.querySelector("#dmtName");
+if (n && v !== null) { n.value = v; name = v; if (f) { n.focus(); try { n.setSelectionRange(a, z); } catch (x) { } } }
+}
+var cf = "";   // iki dokunuşlu onay: hangi düğme "Emin misin?" bekliyor
+function ask(id, fn) {
+if (cf === id) { cf = ""; lastKey = ""; fn(); return; }
+cf = id; lastKey = ""; draw();
+setTimeout(function () { if (cf === id) { cf = ""; lastKey = ""; draw(); } }, 3000);
+}
+function lbl(id, t) { return cf === id ? "Emin misin?" : t; }
+function draw() {
+var h = "";
+if (!S || !S.nm || S.me < 0) {   // koltukta değiliz
+var info = S && S.nm ? S : { nm: [], st: 0 };
+var k0 = JSON.stringify(["u", info.st, info.nm, errTxt, cf]);
+if (k0 === lastKey) return;   // değişmediyse DOM'u yenileme: yazı yazarken klavye kapanmasın
+lastKey = k0;
+h += "<h3>Domino masası</h3>";
+if (info.st === 1) {
+h += "<div class='msg'>Oyun sürüyor; yeni oyuncu alınmıyor. Masadakiler: " + (info.nm.map(esc).join(", ")) + ". Katılmak için masayı boşaltıp yeni oyun başlatabilirsin.</div>";
+h += "<button class='o' id='dmtFree'>" + lbl("free", "Yeni oyun başlat (masayı boşalt)") + "</button>";
+} else {
+h += seatsHtml(info) + (info.nm.length ? "" : "<div class='mut'>Henüz kimse yok</div>");
+if (info.nm.length >= 4) h += "<div class='msg'>Masa dolu (4 kişi)</div>";
+else h += "<div><input id='dmtName' maxlength='12' placeholder='Adın' value='" + esc(name) + "'> <button id='dmtJoin'>Masaya otur</button></div>";
+}
+if (errTxt) h += "<div class='msg err'>" + esc(errTxt) + "</div>";
+render(h); return;
+}
+if (S.st === 0) {   // lobi
+var k1 = JSON.stringify(["l", S.nm, S.me, errTxt, cf]);
+if (k1 === lastKey) return;
+lastKey = k1;
+h += "<h3>Domino masası: oyuncular bekleniyor</h3>" + seatsHtml(S);
+h += "<div class='mut'>2 ile 4 kişi oynayabilir. Herkes oturunca Başlat'a bas.</div>";
+h += "<button id='dmtStart'" + (S.nm.length < 2 ? " disabled" : "") + ">Başlat (" + S.nm.length + " kişi)</button><button class='g' id='dmtLeave'>Ayrıl</button>";
+if (errTxt) h += "<div class='msg err'>" + esc(errTxt) + "</div>";
+render(h); return;
+}
+var mine = S.me === S.turn && S.ph === 1;
+var pl = {}; for (var i = 0; i < S.pl.length; i++) pl[S.pl[i][0]] = S.pl[i][1];
+if (sel !== null && !pl[sel]) sel = null;
+var title = S.ph === 2 ? (S.win === 8 ? "Berabere" : (S.win === S.me ? "Sen kazandın" : esc(S.nm[S.win]) + " kazandı")) : (mine ? "Sıra sende" : "Sıra: " + esc(S.nm[S.turn]));
+h += "<h3>" + title + " <span class='mut'>· pazar " + S.bz + (S.le >= 0 ? " · uçlar " + S.le + " / " + S.re : "") + "</span></h3>" + seatsHtml(S);
+h += chainSvg(S.ch, S.last, (box.clientWidth || 360) < 480);
+h += "<div class='msg'>" + esc(S.msg) + (errTxt ? " <span class='err'>· " + esc(errTxt) + "</span>" : "") + "</div>";
+h += "<div class='mut'>Elin</div><div class='hand'>";
+if (!S.hand.length) h += "<span class='mut'>Elin boş</span>";
+for (var k = 0; k < S.hand.length; k++) {
+var c = S.hand[k], ok = mine && pl[c], isSel = sel === c;
+h += "<svg width='48' height='94' viewBox='0 0 48 94'>" + tile(2, 2, 44, 90, A(c), B(c), false, mine && !ok ? "#b8bec8" : "#f5f0e1", isSel ? "#facc15" : (ok ? "#22c55e" : "#94a3b8"), isSel ? 4 : (ok ? 3 : 1), c) + "</svg>";
+}
+h += "</div>";
+if (S.ph === 1) {
+var m = sel !== null ? pl[sel] : 0;
+h += "<button id='dmtL'" + (m & 1 ? "" : " disabled") + ">Sola oyna</button><button id='dmtR'" + (m & 2 ? "" : " disabled") + ">Sağa oyna</button><button class='o' id='dmtD'" + (S.dr ? "" : " disabled") + ">Pazardan çek</button>";
+h += "<div style='margin-top:6px'><button class='g' id='dmtNew'>" + lbl("new", "Yeni el") + "</button><button class='g' id='dmtLobby'>" + lbl("lobby", "Yeni oyun (lobiye dön)") + "</button></div>";
+} else {
+h += "<button id='dmtNew'>Yeni el</button><button class='g' id='dmtLobby'>" + lbl("lobby", "Yeni oyun (lobiye dön)") + "</button>";
+if (S.opp && S.opp.length) {
+h += "<div class='mut' style='margin-top:8px'>Elde kalanlar</div>";
+for (var p = 0; p < S.opp.length; p++) {
+h += "<div class='opp'>" + esc(S.nm[p]) + ": ";
+if (!S.opp[p].length) h += "elini bitirdi";
+for (var q = 0; q < S.opp[p].length; q++) h += "<svg width='44' height='24' viewBox='0 0 44 24'>" + tile(1, 1, 42, 22, A(S.opp[p][q]), B(S.opp[p][q]), true, "#f5f0e1", "#94a3b8", 1) + "</svg>";
+h += "</div>";
+}
+}
+}
+var key = JSON.stringify([S.v, sel, errTxt, S.ph, S.me, S.st, S.nm, cf]);
+if (key === lastKey) return;   // değişmediyse DOM'u yenileme (dokunuşlar kaybolmasın)
+lastKey = key;
+render(h);
+}
+function bind() {
+function $(id) { return box.querySelector("#" + id); }
+var e;
+if ((e = $("dmtJoin"))) e.onclick = function () {
+name = ($("dmtName").value || "").replace(/[^0-9A-Za-zÇĞİÖŞÜçğıöşü _.-]/g, "").trim().slice(0, 12);
+store.set(opt.key + "_n", name); lastKey = "";
+act({ a: "join", name: name });
+};
+if ((e = $("dmtStart"))) e.onclick = function () { lastKey = ""; act({ a: "start" }); };
+if ((e = $("dmtLeave"))) e.onclick = function () { lastKey = ""; act({ a: "leave" }); };
+if ((e = $("dmtNew"))) e.onclick = function () {
+if (S && S.ph === 1) ask("new", function () { act({ a: "new" }); });   // el sürerken onay ister
+else act({ a: "new" });
+};
+if ((e = $("dmtLobby"))) e.onclick = function () { ask("lobby", function () { act({ a: "lobby" }); }); };
+if ((e = $("dmtFree"))) e.onclick = function () { ask("free", function () { act({ a: "lobby" }); }); };
+if ((e = $("dmtL"))) e.onclick = function () { if (sel !== null) act({ a: "play", t: sel, s: 0 }); };
+if ((e = $("dmtR"))) e.onclick = function () { if (sel !== null) act({ a: "play", t: sel, s: 1 }); };
+if ((e = $("dmtD"))) e.onclick = function () { act({ a: "draw" }); };
+var hs = box.querySelectorAll(".hand svg");
+for (var i = 0; i < hs.length; i++) hs[i].onclick = function (ev) {
+var g = this.querySelector("g"); if (!g) return;
+var c = parseInt(g.getAttribute("data-t"), 10);
+var pl = {}; if (S) for (var j = 0; j < S.pl.length; j++) pl[S.pl[j][0]] = 1;
+if (!pl[c]) return;
+sel = (sel === c) ? null : c; lastKey = ""; draw();
+};
+}
+return {
+start: function () { if (running) return; running = true; lastKey = ""; poll(); timer = setInterval(poll, opt.poll || 900); },
+stop: function () { running = false; if (timer) { clearInterval(timer); timer = null; } }
+};
+}
+return { create: create, tile: tile, chainSvg: chainSvg };
+})();
+  var dmS = null, dmSel = null, dmTimer = null, dmBusy = false, dmLastV = -1, dmActive = false, dmNewAsk = 0, dmResetAsk = 0;
+
+  function dmA(c) { return Math.floor(c / 10); }
+  function dmB(c) { return c % 10; }
+  function dmMask(code) {
+    if (!dmS || !dmS.pl) return 0;
+    for (var i = 0; i < dmS.pl.length; i++) if (dmS.pl[i][0] === code) return dmS.pl[i][1];
+    return 0;
+  }
+  function dmMyTurn() { return !!dmS && dmS.ph === 1 && dmS.turn === 1; }
+
+  // Tek taşı çiz: yatay (sol a, sağ b) ya da dikey (üst a, alt b)
+  function dmTile(svg, x, y, w, h, a, b, horiz, fill, stroke, sw, code) {
+    var g = tvEl("g", code === undefined ? {} : { "data-t": code }, svg);
+    tvEl("rect", { x: x, y: y, width: w, height: h, rx: Math.min(w, h) / 6, fill: fill, stroke: stroke || "#94a3b8", "stroke-width": sw || 1 }, g);
+    var hw = horiz ? w / 2 : w, hh = horiz ? h : h / 2, r = Math.min(hw, hh) * 0.09;
+    if (horiz) tvEl("line", { x1: x + w / 2, y1: y + h * 0.12, x2: x + w / 2, y2: y + h * 0.88, stroke: "#94a3b8", "stroke-width": 1.5, "pointer-events": "none" }, g);
+    else tvEl("line", { x1: x + w * 0.12, y1: y + h / 2, x2: x + w * 0.88, y2: y + h / 2, stroke: "#94a3b8", "stroke-width": 1.5, "pointer-events": "none" }, g);
+    [a, b].forEach(function (v, half) {
+      var ox = horiz ? x + half * hw : x, oy = horiz ? y : y + half * hh;
+      DM_PIP[v].forEach(function (p) {
+        tvEl("circle", { cx: ox + hw * (0.2 + 0.3 * p[0]), cy: oy + hh * (0.2 + 0.3 * p[1]), r: r, fill: "#111827", "pointer-events": "none" }, g);
+      });
+    });
+    return g;
+  }
+
+  function dmRender() {
+    var s = dmS; if (!s) return;
+    var my = dmMyTurn();
+    // zincir: yılan düzeni (masa istemcisiyle ortak çizim; çift taşlar dik)
+    var narrow = ($("dmChain").clientWidth || 600) < 480;
+    $("dmChain").innerHTML = DMT.chainSvg(s.ch, s.last, narrow);
+
+    // kendi elim: satırda 8 taş, dikey
+    var HWd = 54, HHt = 106, HPX = 62, HPY = 114, HPR = narrow ? 6 : 8, hn = s.hand.length;
+    var hrows = Math.max(1, Math.ceil(hn / HPR));
+    var hbox = $("dmHand"); hbox.innerHTML = "";
+    var hs = tvEl("svg", { viewBox: "0 0 " + (HPR * HPX) + " " + (hrows * HPY + 4) });
+    tvEl("rect", { x: 0, y: 0, width: HPR * HPX, height: hrows * HPY + 4, rx: 12, fill: "#0f172a" }, hs);
+    for (var k = 0; k < hn; k++) {
+      var code = s.hand[k], m = dmMask(code);
+      var fill = my && !m ? "#cbd5e1" : "#f5f0e1", stroke = "#94a3b8", sw = 1;
+      if (my && m) { stroke = "#22c55e"; sw = 2.5; }
+      if (dmSel === code) { stroke = "#facc15"; sw = 4; }
+      var g = dmTile(hs, 4 + (k % HPR) * HPX, 4 + Math.floor(k / HPR) * HPY, HWd, HHt, dmA(code), dmB(code), false, fill, stroke, sw, code);
+      if (my && m) g.style.cursor = "pointer";
+    }
+    hbox.appendChild(hs);
+    if (!hn) hbox.innerHTML = '<div class="hint">Elin boş</div>';
+
+    // oyun bitince rakibin kalan taşları
+    var ob = $("dmOppBox"), over = s.ph === 2 && s.opp && s.opp.length > 0;
+    ob.classList.toggle("hidden", !over);
+    if (over) {
+      var od = $("dmOpp"); od.innerHTML = "";
+      var on = s.opp.length, OP = 8, orows = Math.ceil(on / OP);
+      var os = tvEl("svg", { viewBox: "0 0 " + (OP * 64) + " " + (orows * 36 + 4) });
+      s.opp.forEach(function (c, i) { dmTile(os, 4 + (i % OP) * 64, 4 + Math.floor(i / OP) * 36, 58, 29, dmA(c), dmB(c), true, "#f1dede", "#94a3b8", 1); });
+      od.appendChild(os);
+    }
+
+    var turnTxt = s.ph === 0 ? "Oyun yok" : s.ph === 2 ? (s.win === 2 ? "Berabere" : (s.win === 1 ? "Kazandın" : "Kaybettin")) : s.turn === 1 ? "Sıra sende" : "Sıra çerçevede";
+    $("dmTurn").textContent = turnTxt;
+    $("dmTurn").style.color = s.ph === 2 ? (s.win === 1 ? "#15803d" : s.win === 2 ? "#a16207" : "#b91c1c") : (my ? "#15803d" : "#475569");
+    $("dmMsg").textContent = s.msg || "";
+    $("dmScore").textContent = "Puan: Sen " + s.sc[0] + " – Rakip " + s.sc[1];
+    $("dmInfo").textContent = "· Rakipte " + s.nh + " taş · Pazar " + s.bz + (s.rd ? " · " + s.rd + ". el biti" : "");
+    $("dmEnds").textContent = s.le >= 0 ? "(sol uç " + s.le + ", sağ uç " + s.re + ")" : "";
+    var mk = dmSel !== null ? dmMask(dmSel) : 0;
+    $("dmLeft").disabled = !(my && (mk & 1));
+    $("dmRight").disabled = !(my && (mk & 2));
+    $("dmDraw").disabled = !(s.dr === 1);
+    $("dmNew").textContent = dmNewAsk ? "Emin misin?" : "Yeni el";
+    $("dmReset").textContent = dmResetAsk ? "Emin misin?" : "Puanı sıfırla";
+    var hint = "";
+    if (s.ph === 0) hint = "Başlamak için Yeni el düğmesine basın.";
+    else if (s.ph === 2) hint = s.win === 2 ? "Oyun berabere bitti." : "El bitti. Yeni el ile devam edin.";
+    else if (!s.open && s.turn === 0) hint = "Çerçevede Domino sayfası kapalı; karşı oyuncu sayfayı açınca oynar.";
+    else if (my && s.dr === 1) hint = "Oynayacak taşın yok: Pazardan çek düğmesine basın.";
+    else if (my && dmSel === null) hint = "Yeşil çerçeveli bir taşa dokunun, sonra Sola ya da Sağa oyna düğmesine basın.";
+    else if (my) hint = (mk === 3 ? "Taş iki uca da uyuyor: istediğin tarafı seç." : mk === 1 ? "Taş yalnızca sola uyuyor." : "Taş yalnızca sağa uyuyor.");
+    else hint = "Rakibin hamlesi bekleniyor.";
+    $("dmHint").textContent = hint;
+  }
+
+  function dmApply(j) {
+    if (!j || !j.hand) return;
+    dmS = j; dmLastV = j.v;
+    if (dmSel !== null && !(dmMyTurn() && dmMask(dmSel))) dmSel = null;
+    dmRender();
+  }
+  function dmPoll() {
+    if (!dmActive || dmBusy || STOPPED) return;
+    dmBusy = true;
+    frameFetch("/api/domino", {}, 8000).then(function (r) {
+      if (!r.ok) throw new Error("Çerçeve yanıtı: " + r.status);
+      return r.json();
+    }).then(function (j) {
+      dmBusy = false;
+      setStatus($("dmStatus"), "");
+      if (j.v !== dmLastV || !dmS || dmS.open !== j.open) dmApply(j);
+    }).catch(function (e) {
+      dmBusy = false;
+      setStatus($("dmStatus"), "Çerçeveye bağlanılamadı (" + e.message + "). Çerçeve yazılımı güncel mi?", "err");
+    });
+  }
+  function dmStartC() {
+    dmActive = true; dmPoll();
+    if (dmTimer) clearInterval(dmTimer);
+    dmTimer = setInterval(dmPoll, useHA ? 2200 : 800);
+  }
+  function dmStopC() {
+    dmActive = false;
+    if (dmTimer) { clearInterval(dmTimer); dmTimer = null; }
+  }
+
+  var dmSub = "c", dmtClient = null;
+  try { dmSub = localStorage.getItem("pfc_dm_sub") === "t" ? "t" : "c"; } catch (e) { }
+  function dmtCall(o) {
+    return frameFetch("/api/dmt", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(o) }, 12000).then(function (r) {
+      return r.json().catch(function () { return { error: "Geçersiz yanıt (" + r.status + ")" }; });
+    });
+  }
+  function dmShowSub() {
+    $("dmClassic").classList.toggle("hidden", dmSub === "t");
+    $("dmtBox").classList.toggle("hidden", dmSub !== "t");
+    $("dmtInv").classList.toggle("hidden", dmSub !== "t");
+    $("dmtInvLocal").textContent = FRAME ? "Aynı Wi-Fi'dekiler: " + FRAME.replace(/\/+$/, "") + "/domino" : "Çerçeve adresi tanımlı değil";
+    $("dmModeC").classList.toggle("ghost", dmSub === "t");
+    $("dmModeT").classList.toggle("ghost", dmSub !== "t");
+  }
+  function dmStart() {
+    dmShowSub();
+    if (dmSub === "t") {
+      dmStopC();
+      if (!dmtClient) dmtClient = DMT.create($("dmtBox"), { call: dmtCall, key: "pfc_dmt_tok", poll: useHA ? 2200 : 900 });
+      dmtClient.start();
+    } else {
+      if (dmtClient) dmtClient.stop();
+      dmStartC();
+    }
+  }
+  function dmStop() {
+    dmStopC();
+    if (dmtClient) dmtClient.stop();
+  }
+  $("dmModeC").addEventListener("click", function () { dmSub = "c"; try { localStorage.setItem("pfc_dm_sub", "c"); } catch (e) { } dmStart(); });
+  $("dmModeT").addEventListener("click", function () { dmSub = "t"; try { localStorage.setItem("pfc_dm_sub", "t"); } catch (e) { } dmStart(); });
+
+  function dmCopy(txt, ok) {
+    var done = function () { $("dmtInvSt").textContent = ok; };
+    try { navigator.clipboard.writeText(txt).then(done, function () { $("dmtInvSt").textContent = "Kopyalanamadı: " + txt; }); }
+    catch (e) { $("dmtInvSt").textContent = "Kopyalanamadı: " + txt; }
+  }
+  try { $("dmtInvUrl").value = localStorage.getItem("pfc_dmt_pub") || ""; } catch (e) { }
+  $("dmtInvUrl").addEventListener("change", function () { try { localStorage.setItem("pfc_dmt_pub", $("dmtInvUrl").value.trim()); } catch (e) { } });
+  $("dmtInvCopyL").addEventListener("click", function () {
+    var u = FRAME ? FRAME.replace(/\/+$/, "") + "/domino" : "";
+    if (u) dmCopy(u, "Ev içi bağlantı kopyalandı");
+  });
+  $("dmtInvCopyR").addEventListener("click", function () {
+    var u = $("dmtInvUrl").value.trim();
+    if (!/^https?:\/\//.test(u)) { $("dmtInvSt").textContent = "Önce tünel adresini yazın (https://...)"; return; }
+    try { localStorage.setItem("pfc_dmt_pub", u); } catch (e) { }
+    dmCopy(u, "Ev dışı bağlantı kopyalandı");
+  });
+
+  // ---- çerçeveyi hotspot moduna al (ev Wi-Fi'sinden ayrılır, kendi ağını açar) ----
+  var hotArm = null;
+  $("dmtHot").addEventListener("click", function () {
+    var b = $("dmtHot"), st = $("dmtHotSt");
+    if (!hotArm) {
+      b.textContent = "Emin misin? Çerçeve ev ağından ayrılacak";
+      hotArm = setTimeout(function () { hotArm = null; b.textContent = "Çerçeveyi hotspot moduna al"; }, 4000);
+      return;
+    }
+    clearTimeout(hotArm); hotArm = null; b.textContent = "Çerçeveyi hotspot moduna al";
+    st.textContent = "Komut gönderiliyor...";
+    var wait = "Çerçeve ~20 sn içinde kendi Wi-Fi ağını açar (varsayılan ad: digital-frame Fallback Hotspot). Telefonu o ağa bağlayıp çerçevenin ekranındaki QR kodları okutun.";
+    frameFetch("/api/hotspot", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ a: "on" }) }, 12000).then(function (r) {
+      return r.json().catch(function () { return {}; });
+    }).then(function (j) {
+      st.textContent = (j && j.ok) ? "Komut alındı. " + wait : ((j && j.error) || "Yanıt alınamadı") + ". Çerçeve ağdan ayrılmış olabilir: " + wait;
+    }, function () {
+      st.textContent = "Yanıt gelmedi; çerçeve ağdan ayrılmış olabilir. " + wait;
+    });
+  });
+  function dmAct(obj) {
+    if (dmBusy) { setTimeout(function () { dmAct(obj); }, 250); return; }
+    dmBusy = true;
+    frameFetch("/api/domino_act", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(obj) }, 12000).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        dmBusy = false;
+        if (!r.ok || j.error) { setStatus($("dmStatus"), j.error || ("Çerçeve yanıtı: " + r.status), "err"); dmSel = null; dmPoll(); return; }
+        setStatus($("dmStatus"), "");
+        dmSel = null; dmApply(j);
+      });
+    }).catch(function (e) {
+      dmBusy = false;
+      setStatus($("dmStatus"), "Gönderilemedi: " + e.message, "err");
+    });
+  }
+
+  $("dmHand").addEventListener("click", function (ev) {
+    var t = ev.target, node = null;
+    while (t && t !== $("dmHand")) { if (t.getAttribute && t.getAttribute("data-t") !== null) { node = t; break; } t = t.parentNode; }
+    if (!node || !dmMyTurn()) return;
+    var c = parseInt(node.getAttribute("data-t"), 10);
+    if (!dmMask(c)) return;                      // oynanamayan taş seçilmez
+    dmSel = (dmSel === c) ? null : c;
+    dmRender();
+  });
+  $("dmLeft").addEventListener("click", function () { if (dmSel !== null && (dmMask(dmSel) & 1)) dmAct({ a: "play", t: dmSel, s: 0 }); });
+  $("dmRight").addEventListener("click", function () { if (dmSel !== null && (dmMask(dmSel) & 2)) dmAct({ a: "play", t: dmSel, s: 1 }); });
+  $("dmDraw").addEventListener("click", function () { dmAct({ a: "draw" }); });
+  $("dmNew").addEventListener("click", function () {
+    if (dmS && dmS.ph === 1 && !dmNewAsk) {
+      dmNewAsk = 1; dmRender();
+      setTimeout(function () { dmNewAsk = 0; if (dmS) dmRender(); }, 3000);
+      return;
+    }
+    dmNewAsk = 0; dmAct({ a: "new" });
+  });
+  $("dmReset").addEventListener("click", function () {
+    if (!dmResetAsk) {
+      dmResetAsk = 1; if (dmS) dmRender();
+      setTimeout(function () { dmResetAsk = 0; if (dmS) dmRender(); }, 3000);
+      return;
+    }
+    dmResetAsk = 0; dmAct({ a: "reset" });
+  });
+
   var onUnload = function (e) { if (dirty || dDirty || mDirty) { e.preventDefault(); e.returnValue = ""; } };
   window.addEventListener("beforeunload", onUnload);
 
@@ -1948,9 +2507,9 @@ function pfInit(host, root, api) {
     stop: function () {
       STOPPED = true; window.removeEventListener("beforeunload", onUnload);
       if (sysTimer) { clearInterval(sysTimer); sysTimer = null; }
-      tvStop(); amStop();
+      tvStop(); amStop(); dmStop();
     },
-    resume: function () { if (!STOPPED) return; STOPPED = false; window.addEventListener("beforeunload", onUnload); if (!$("paneS").classList.contains("hidden")) sysShow(); if (!$("paneT").classList.contains("hidden")) tvStart(); if (!$("paneA").classList.contains("hidden")) amStart(); }
+    resume: function () { if (!STOPPED) return; STOPPED = false; window.addEventListener("beforeunload", onUnload); if (!$("paneS").classList.contains("hidden")) sysShow(); if (!$("paneT").classList.contains("hidden")) tvStart(); if (!$("paneA").classList.contains("hidden")) amStart(); if (!$("paneO").classList.contains("hidden")) dmStart(); }
   };
 
 }
